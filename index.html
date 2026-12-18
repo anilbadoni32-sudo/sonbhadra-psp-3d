@@ -113,7 +113,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 <aside class="panel" aria-label="Model controls">
   <div>
     <h1>Sonbhadra PSP (THDC-01, 1200&nbsp;MW) · 3D geological model</h1>
-    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.8 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
+    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.9 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
   </div>
   <div class="verdict" id="verdict"><b>Status: pre-feasibility, geology from the 1:50,000 GSI map only.</b> The <b>Kaimur Group</b> (sandstone) forms the plateau and scarp and the <b>Semri Group</b> the scarp foot, so the upper reservoir, intake and headraces are in Kaimur, while the shaft foot, pressure tunnels, <b>pit powerhouse</b>, tailrace and lower reservoir are in Semri. <b>Fault F4</b> crosses the west dam and lies within ~45–90&nbsp;m of both PFR headraces at the intake. N–S faults <b>F7</b> and <b>F6</b> lie ~190&nbsp;m and ~380&nbsp;m east of the pit. The E–W line <b>F5?</b> (fault or drainage) crosses the lower-reservoir dams. Use <b>Layout options</b> to switch Alt-1 to Alt-3 on and compare them. Reservoir levels are from the PFR; the other levels are assumed. No boreholes or geophysics yet.</div>
 
@@ -174,7 +174,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
     <div class="note">Head check: pick an upper and a lower reservoir (PFR or your options).</div>
     <div class="row"><select id="rs-pu" aria-label="Upper reservoir" style="flex:1;min-width:0"></select><select id="rs-pl" aria-label="Lower reservoir" style="flex:1;min-width:0"></select></div>
     <div id="rs-head"></div>
-    <div class="views"><button id="rs-csv">Export options CSV</button><button id="rs-delall">Delete all options</button></div>
+    <div class="views"><button id="rs-csv">Export options CSV</button><button id="rs-delall" disabled>Delete selected</button></div>
   </div>
 
   <div class="grp" id="g-gps"><h2>GPS &amp; field points</h2>
@@ -2077,14 +2077,15 @@ function resList(){const box=$('#rslist');box.innerHTML='';
   RS.opts.forEach(o=>{const R=o.R;const li=document.createElement('div');li.className='fp';const t=document.createElement('div');
     t.innerHTML=`<b style="border-left:4px solid ${o.col};padding-left:5px">${esc(o.inp.name)}</b><div class="k">${o.inp.role==='upper'?'Upper':o.inp.role==='lower'?'Lower':'Other'} · ${o.inp.geom==='ring'?'ring boundary':'dam axis'} · ${R&&!R.err&&!R.short?`FRL ${f1(R.frl)} / MDDL ${f1(R.mddl)} · crest ${f1(R.crest)} · H ${f1(R.hgt)} m · ${R.dam.dams.length} dam(s), ${f0(R.dam.len)} m · live ${f2(o.inp.live)} MCM${o.inp.bed!=='nat'&&o.inp.geom==='ring'?` · cut ${f2(R.C.cut/1e6)} Mm³`:''}`:'not feasible as drawn'}</div>`;
     const bs=document.createElement('div');bs.className='views';const cb=document.createElement('label');cb.className='t';cb.innerHTML=`<input type="checkbox" ${o.show!==false?'checked':''}> show`;cb.querySelector('input').onchange=e=>{o.show=e.target.checked;resStore();resRedrawOpts();};
+    const sb=document.createElement('label');sb.className='t';sb.innerHTML=`<input type="checkbox" ${RS.sel.has(o.id)?'checked':''}> select`;sb.querySelector('input').onchange=e=>{if(e.target.checked)RS.sel.add(o.id);else RS.sel.delete(o.id);resSelUI();};
     const sh=document.createElement('button');sh.textContent='Details';sh.onclick=()=>resDetails(o);
-    bs.append(cb,sh,delBtn(o.id,()=>{if(RS.cur===o.R){$('#rsres').innerHTML='';RS.cur=null;}}));li.append(t,bs);box.appendChild(li);});
+    bs.append(cb,sb,sh,delBtn(o.id,()=>{if(RS.cur===o.R){$('#rsres').innerHTML='';RS.cur=null;}}));li.append(t,bs);box.appendChild(li);});
   // pairing for head and energy
   const all=[...RES_PFR,...RS.opts.filter(o=>o.R&&!o.R.err&&!o.R.short).map(o=>({id:o.id,name:o.inp.name,role:o.inp.role,frl:o.R.frl,mddl:o.R.mddl,live:o.inp.live}))];
   const opt=r=>all.filter(a=>a.role===r||a.role==='other').map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (FRL ${f1(a.frl)} / MDDL ${f1(a.mddl)})</option>`).join('');
   const su=$('#rs-pu'),sl=$('#rs-pl');const cu=su.value,cl=sl.value;su.innerHTML=opt('upper');sl.innerHTML=opt('lower');if(cu&&all.some(a=>a.id===cu))su.value=cu;if(cl&&all.some(a=>a.id===cl))sl.value=cl;
   $('#rs-head').innerHTML=headPair(all.find(a=>a.id===su.value),all.find(a=>a.id===sl.value));
-  $('#rscount').textContent=RS.opts.length?`${RS.opts.length} saved`:'none saved yet';}
+  resSelUI();$('#rscount').textContent=RS.opts.length?`${RS.opts.length} saved`:'none saved yet';}
 // override generic delete for reservoir options (ids start with r)
 const fpDel0=fpDel;fpDel=async function(id){if(String(id).startsWith('r')&&RS.opts.some(o=>o.id===id)){RS.opts=RS.opts.filter(o=>o.id!==id);resStore();resRedrawOpts();resList();toast('Deleted');return;}return fpDel0(id);};
 $('#rs-start').onclick=resStart;$('#rs-cancel').onclick=resCancel;$('#rs-undo').onclick=()=>{if(RS.seedMode){RS.seedMode=false;}else RS.v.pop();RS.cur=null;resDraw();};$('#rs-eval').onclick=resEvaluate;
@@ -2092,7 +2093,10 @@ $('#rs-seed').onclick=()=>{RS.seedMode=!RS.seedMode;$('#rs-seed').textContent=RS
 $('#rs-g-ring').onclick=()=>{RS.geom='ring';RS.seed=null;RS.cur=null;resUI();resDraw();};$('#rs-g-axis').onclick=()=>{RS.geom='axis';RS.cur=null;resUI();resDraw();};
 $('#rs-bed').onchange=resUI;$('#rs-from').onchange=e=>{if(e.target.value)resFrom(e.target.value);};
 $('#rs-gps').onclick=()=>{if(!lastFix){toast('No GPS fix yet');return;}if(!inModel(lastFix.x,lastFix.y)){toast('Your position is outside the model area');return;}resAdd({x:lastFix.x,y:lastFix.y,z:groundAt(lastFix.x,lastFix.y),gps:true});};
-$('#rs-delall').onclick=()=>{const b=$('#rs-delall');if(!RS.opts.length){toast('No saved options');return;}if(b.dataset.arm){delete b.dataset.arm;b.textContent='Delete all options';RS.opts=[];resStore();resRedrawOpts();resList();$('#rsres').innerHTML='';toast('All options deleted');}else{b.dataset.arm=1;b.textContent=`Tap again to delete all ${RS.opts.length}`;b.style.color='#b91c1c';setTimeout(()=>{delete b.dataset.arm;b.textContent='Delete all options';b.style.color='';},6000);}};
+RS.sel=new Set();function resSelUI(){[...RS.sel].forEach(id=>{if(!RS.opts.some(o=>o.id===id))RS.sel.delete(id);});const b=$('#rs-delall');const n=RS.sel.size;b.disabled=!n;if(!b.dataset.arm){b.textContent=n?`Delete selected (${n})`:'Delete selected';b.style.color='';}}
+$('#rs-delall').onclick=()=>{const b=$('#rs-delall');const n=RS.sel.size;if(!n){toast('Tick the options to delete first');return;}
+  if(b.dataset.arm){delete b.dataset.arm;const ids=new Set(RS.sel);if(RS.cur&&RS.opts.some(o=>ids.has(o.id)&&o.R===RS.cur)){$('#rsres').innerHTML='';RS.cur=null;}RS.opts=RS.opts.filter(o=>!ids.has(o.id));RS.sel.clear();resStore();resRedrawOpts();resList();toast(`${n} option(s) deleted`);}
+  else{b.dataset.arm=1;b.textContent=`Tap again to delete ${n} selected`;b.style.color='#b91c1c';setTimeout(()=>{delete b.dataset.arm;resSelUI();},6000);}};
 $('#rs-pu').onchange=resList;$('#rs-pl').onchange=resList;
 $('#rs-csv').onclick=()=>{const rows=[['name','role','boundary','live_MCM','dead_MCM','bed','bed_value','FRL','MDDL','crest','max_dam_height_m','dam_length_m','dam_volume_Mm3','dams','water_spread_ha','cut_Mm3','fill_Mm3','vertices_E_N']];
   RS.opts.forEach(o=>{const R=o.R,i=o.inp;const ok=R&&!R.err&&!R.short;rows.push([i.name,i.role,i.geom,i.live,i.dead,i.bed,isFinite(i.bedv)?i.bedv:'',ok?R.frl.toFixed(2):'',ok?R.mddl.toFixed(2):'',ok?R.crest.toFixed(2):'',ok?R.hgt.toFixed(1):'',ok?R.dam.len.toFixed(0):'',ok?(R.dam.vol/1e6).toFixed(3):'',ok?R.dam.dams.map(d=>`${d.name} ${d.len.toFixed(0)} m x ${d.maxH.toFixed(1)} m`).join('; '):'',ok?(R.aF/1e4).toFixed(2):'',ok?(R.C.cut/1e6).toFixed(3):'',ok?(R.C.fill/1e6).toFixed(3):'',i.v.map(q=>q.join(' ')).join('; ')]);});

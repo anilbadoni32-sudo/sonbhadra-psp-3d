@@ -113,7 +113,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 <aside class="panel" aria-label="Model controls">
   <div>
     <h1>Sonbhadra PSP (THDC-01, 1200&nbsp;MW) · 3D geological model</h1>
-    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.0 standalone · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
+    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.3 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
   </div>
   <div class="verdict" id="verdict"><b>Status: pre-feasibility, geology from the 1:50,000 GSI map only.</b> The <b>Kaimur Group</b> (sandstone) forms the plateau and scarp and the <b>Semri Group</b> the scarp foot, so the upper reservoir, intake and headraces are in Kaimur, while the shaft foot, pressure tunnels, <b>pit powerhouse</b>, tailrace and lower reservoir are in Semri. <b>Fault F4</b> crosses the west dam and lies within ~45–90&nbsp;m of both PFR headraces at the intake. N–S faults <b>F7</b> and <b>F6</b> lie ~190&nbsp;m and ~380&nbsp;m east of the pit. The E–W line <b>F5?</b> (fault or drainage) crosses the lower-reservoir dams. Use <b>Layout options</b> to switch Alt-1 to Alt-3 on and compare them. Reservoir levels are from the PFR; the other levels are assumed. No boreholes or geophysics yet.</div>
 
@@ -132,6 +132,21 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
     <div class="note" id="mhint"></div>
     <div id="mres"></div>
     <div id="mact" class="views" hidden><button id="m-sec" hidden><b>Build section</b></button><button id="m-savefp" hidden>Save as field point</button><button id="m-undo">Undo</button><button id="m-clear">Clear</button><button id="m-copy">Copy</button><button id="m-csv">Save CSV</button></div>
+  </div>
+
+  <div class="grp" id="g-map"><h2>Field mapping</h2>
+    <div class="note">Map geological features and structures as points, lines or areas: tap the model, or walk them with live GPS.</div>
+    <div class="row"><select id="mf-type" class="inp" aria-label="Feature type"></select></div>
+    <div class="tbs" role="group" aria-label="Geometry"><button class="tb" id="mf-g-point">Point</button><button class="tb" id="mf-g-line" aria-pressed="true">Line</button><button class="tb" id="mf-g-poly">Area (polygon)</button></div>
+    <div id="mf-struct" class="row" hidden><select id="mf-stype" aria-label="Structure type"><option>bedding</option><option>joint</option><option>fault</option><option>foliation</option><option>shear</option><option>other</option></select>
+      <input id="mf-dip" class="inp" inputmode="decimal" placeholder="Dip °" aria-label="Dip" style="width:5.5em"><input id="mf-dd" class="inp" inputmode="decimal" placeholder="Dip dir °" aria-label="Dip direction" style="width:6.5em"></div>
+    <input id="mf-name" class="inp" placeholder="Name, e.g. Kaimur–Semri contact at dam" maxlength="80" aria-label="Feature name">
+    <textarea id="mf-note" class="inp" rows="2" placeholder="Description, e.g. 2 m crushed zone, clay gouge" maxlength="500" aria-label="Feature description"></textarea>
+    <div class="views"><button id="mf-start"><b>Start mapping</b></button></div>
+    <div id="mfdraw" hidden>
+      <div class="note" id="mf-info"></div>
+      <div class="views"><button id="mf-gps" hidden>Add vertex at my GPS position</button><button id="mf-undo">Undo vertex</button><button id="mf-save"><b>Finish &amp; save</b></button><button id="mf-cancel">Cancel</button></div>
+    </div>
   </div>
 
   <div class="grp" id="g-gps"><h2>GPS &amp; field points</h2>
@@ -1563,8 +1578,8 @@ function lineThrough(pts,color=0xff3d00,drape=true){const P=[];for(let i=0;i<pts
 // ---- state
 let mode='off';let pts=[];let last=null;
 const modeBtns=['off','point','dist','line','area','cover'];
-const HINT={off:'Pick a tool, then tap the model.',point:'Tap anywhere on the ground or on a component.',dist:'Tap two points (ground or components).',line:'Tap points along the ground to draw a line, then press “Build section”.',area:'Tap the corners of an area on the ground.',cover:'Tap a tunnel, shaft, penstock or powerhouse.'};
-function setMode(m){mode=m;modeBtns.forEach(k=>$('#m-'+k).setAttribute('aria-pressed',k===m));$('#mhint').textContent=HINT[m];clearMeas();renderer.domElement.style.cursor=m==='off'?'':'crosshair';}
+const HINT={map:'Field mapping is on: tap the model to place the point or vertices.',off:'Pick a tool, then tap the model.',point:'Tap anywhere on the ground or on a component.',dist:'Tap two points (ground or components).',line:'Tap points along the ground to draw a line, then press “Build section”.',area:'Tap the corners of an area on the ground.',cover:'Tap a tunnel, shaft, penstock or powerhouse.'};
+function setMode(m){mode=m;modeBtns.forEach(k=>$('#m-'+k).setAttribute('aria-pressed',k===m));if(m!=='map'&&typeof MAP!=='undefined'&&MAP.v.length){MAP.v=[];while(mapG.children.length)mapG.remove(mapG.children[0]);}if(typeof mapUI==='function')setTimeout(mapUI,0);$('#mhint').textContent=HINT[m];clearMeas();renderer.domElement.style.cursor=m==='off'?'':'crosshair';}
 function clearMeas(){pts=[];last=null;while(mg.children.length)mg.remove(mg.children[0]);$('#mres').innerHTML='';$('#mact').hidden=true;}
 function redraw(){while(mg.children.length)mg.remove(mg.children[0]);pts.forEach((p,i)=>mg.add(marker(p.x,p.y,p.z,i===0?0x16a34a:0xff3d00)));
   if(pts.length>1){const arr=pts.map(p=>[p.x,p.y,p.z]);if(mode==='area'&&pts.length>2)arr.push(arr[0]);mg.add(lineThrough(arr,0xff3d00,mode!=='dist'));}}
@@ -1597,11 +1612,12 @@ function compute(){const R=[];let csv=[];
   $('#mres').innerHTML=R.length?rows(R):'';last={mode,csv,R};$('#mact').hidden=!R.length;
   $('#m-sec').hidden=!(mode==='line'&&pts.length>1);$('#m-savefp').hidden=!(mode==='point'&&pts.length);}
 function tap(ev){const r=renderer.domElement.getBoundingClientRect();mouse.x=((ev.clientX-r.left)/r.width)*2-1;mouse.y=-((ev.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);
-  const groundOnly=mode==='line'||mode==='area';let hit=null;
+  const groundOnly=mode==='line'||mode==='area'||mode==='map';let hit=null;
   if(groundOnly){hit=ray.intersectObject(terrain,false)[0];}
   else{const objs=[];world.traverseVisible(o=>{if(o.isMesh&&o.userData.kind&&o.userData.kind!=='zone'&&o.parent!==mg)objs.push(o);});hit=ray.intersectObjects(objs,false).filter(h=>!(h.object.userData.kind==='terrain'&&terrMat.opacity<0.3))[0];
     if(mode==='cover'){const objs2=[];world.traverseVisible(o=>{if(o.isMesh&&o.userData.kind==='wcs')objs2.push(o);});const h2=ray.intersectObjects(objs2,false)[0];if(h2)hit=h2;}}
   if(!hit)return;const p=world.worldToLocal(hit.point.clone());const P={x:p.x,y:-p.z,z:p.y+ZREF,name:hit.object.userData.kind!=='terrain'&&hit.object.userData.kind!=='side'?hit.object.userData.name:null};
+  if(mode==='map'){mapAdd(P);return;}
   if(mode==='point'||mode==='cover')pts=[P];else if(mode==='dist'){if(pts.length>=2)pts=[];pts.push(P);}else pts.push(P);
   redraw();compute();}
 function undo(){pts.pop();redraw();compute();}
@@ -1614,7 +1630,8 @@ async function saveFile(name,text){const ext=name.split('.').pop();
   if(dl&&ext!=='kml'){try{await dl.save({filename:name,data:text});return;}catch(e){if(e&&e.code==='declined')return;}}
   if(!window.claude){try{const b=new Blob([text],{type:'application/octet-stream'});const u=URL.createObjectURL(b);const a2=document.createElement('a');a2.href=u;a2.download=name;document.body.appendChild(a2);a2.click();setTimeout(()=>{URL.revokeObjectURL(u);a2.remove();},1500);return;}catch(e){}}
   await copyText(text);toast(`Saving ${ext.toUpperCase()} files is not possible here – copied to the clipboard instead`);}
-function kmlDoc(items){const pm=items.map(it=>{const nm=esc(it.name||'');const ds=esc(it.note||'');
+function kmlDoc(items){const pm=items.map(it=>{const nm=esc(it.name||'');const ds=esc([it.ftype?FTN(it.ftype):'',it.dip!=null?`${it.stype||'plane'} dip ${it.dip}° towards ${it.dd}°`:'',it.note||''].filter(Boolean).join(' · '));const crd=q=>{const [la,lo]=utm2ll(q[0],q[1]);return `${lo.toFixed(7)},${la.toFixed(7)},${(q[2]||0).toFixed(1)}`;};
+  if(it.kind==='poly'&&it.pts&&it.pts.length>2)return `<Placemark><name>${nm}</name><description>${ds}</description><Polygon><outerBoundaryIs><LinearRing><coordinates>${it.pts.concat([it.pts[0]]).map(crd).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   if(it.pts&&it.pts.length>1)return `<Placemark><name>${nm}</name><description>${ds}</description><LineString><coordinates>${it.pts.map(q=>{const [la,lo]=utm2ll(q[0],q[1]);return `${lo.toFixed(7)},${la.toFixed(7)},${(q[2]||0).toFixed(1)}`;}).join(' ')}</coordinates></LineString></Placemark>`;
   const [la,lo]=utm2ll(it.e,it.n);return `<Placemark><name>${nm}</name><description>${ds}</description><Point><coordinates>${lo.toFixed(7)},${la.toFixed(7)},${(it.el||0).toFixed(1)}</coordinates></Point></Placemark>`;}).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Sonbhadra PSP field data</name>${pm}</Document></kml>`;}
@@ -1648,8 +1665,9 @@ let secPts=null;function buildSection(){if(pts.length>=2&&mode==='line')secPts=p
   const dams=[];V.dams.forEach(d=>{let run=null;S.forEach(s=>{const z=damAt(d,s.x,s.y);if(isFinite(z)&&z>s.t[3]){if(!run)run={name:d.name,pts:[]};run.pts.push([s.ch,z,s.t[3]]);}else if(run){dams.push(run);run=null;}});if(run)dams.push(run);});
   const faults=[];FL.forEach(f=>{lineCrossings(P,f.p).forEach(ch=>faults.push({name:f.name,ch}));});
   const bhs=[];(D.pb||[]).forEach(b=>{if(!groups.pb||!groups.pb.visible)return;const pr=projOnLine(P,b.collar[0],b.collar[1]);if(pr.d<=Math.max(BUF,30))bhs.push({name:b.name,ch:pr.ch,z0:b.collar[2],z1:b.bottom[2],off:pr.d});});
+  const maps=[];FP.items.forEach(it=>{if(!it.pts||!it.kind||it.pts.length<2)return;const pl=it.pts.map(q=>[q[0]-E0,q[1]-N0]);if(it.kind==='poly')pl.push(pl[0]);lineCrossings(P,pl).forEach(ch=>maps.push({name:it.name||FTN(it.ftype),ch,col:FTC(it.ftype)}));});
   const fps=[];FP.items.forEach(it=>{if(it.pts)return;const x=it.e-E0,y=it.n-N0;const pr=projOnLine(P,x,y);if(pr.d<=Math.max(BUF,30))fps.push({name:it.name||'field point',ch:pr.ch,z:groundAt(x,y),off:pr.d});});
-  secData={P,S,comp,water,dams,faults,bhs,fps,L:Ltot,buf:BUF};drawSection();show3DSection();$('#secpanel').hidden=false;}
+  secData={P,S,comp,water,dams,faults,bhs,fps,maps,L:Ltot,buf:BUF};drawSection();show3DSection();$('#secpanel').hidden=false;}
 function drawSection(){const d=secData;if(!d)return;const BUFv=d.buf;const svg=$('#secsvg');const W0=Math.max(320,$('#secbody').clientWidth),ve=+$('#secve').value;
   const gz=d.S.map(s=>s.t[3]);let zmin=Math.min(...gz),zmax=Math.max(...gz);d.comp.forEach(c=>{if(c.kind==='tube')c.pts.forEach(q=>{zmin=Math.min(zmin,q[1]-c.D);zmax=Math.max(zmax,q[1]+c.D);});else{zmin=Math.min(zmin,c.zb);zmax=Math.max(zmax,c.zt);}});
   d.bhs.forEach(b=>{zmin=Math.min(zmin,b.z1);});d.water.forEach(w=>zmax=Math.max(zmax,w.z));zmin=Math.floor((zmin-25)/50)*50;zmax=Math.ceil((zmax+20)/50)*50;
@@ -1677,6 +1695,7 @@ function drawSection(){const d=secData;if(!d)return;const BUFv=d.buf;const svg=$
       runs.forEach(rr=>{if(rr.length===1||rr[rr.length-1][0]-rr[0][0]<6){const q=rr[Math.floor(rr.length/2)];o.push(`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${Math.max(3,c.D/2*sx*veEff)}" fill="${c.col}" stroke="#111" stroke-width=".6"/>`);}
         else o.push(`<polyline points="${rr.map(q=>X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ')}" fill="none" stroke="${c.col}" stroke-width="${Math.max(2.5,Math.min(9,c.D*sx*veEff))}" stroke-linecap="round"/>`);});
       legend.push([c.name,`(≤${f0(Math.max(...c.pts.map(q=>q[2]||0)))} m off line) ch ${f0(c.pts[0][0])}${c.pts.length>1?'–'+f0(c.pts[c.pts.length-1][0]):''}, EL ${f1(Math.min(...c.pts.map(q=>q[1])))}${c.pts.length>1?'–'+f1(Math.max(...c.pts.map(q=>q[1]))):''}`,c.col]);}});
+  (d.maps||[]).forEach(f=>{const s0=d.S.reduce((b,s)=>Math.abs(s.ch-f.ch)<Math.abs(b.ch-f.ch)?s:b);const g0=s0.t[3];o.push(`<line x1="${X(f.ch)}" x2="${X(f.ch)}" y1="${Y(g0)-14}" y2="${Y(g0)+40}" stroke="${f.col}" stroke-width="2.2"/><text x="${X(f.ch)+3}" y="${Y(g0)-16}" font-size="10" fill="${f.col}">${esc(f.name)}</text>`);});
   d.bhs.forEach(b=>{o.push(`<line x1="${X(b.ch)}" x2="${X(b.ch)}" y1="${Y(b.z0)}" y2="${Y(b.z1)}" stroke="#3b5bdb" stroke-width="2.2" stroke-dasharray="4 2"/><text x="${X(b.ch)+3}" y="${Y(b.z0)-3}" font-size="10" fill="#3b5bdb">${esc(b.name)} (${f0(b.off)} m off)</text>`);});
   d.fps.forEach(p=>{o.push(`<circle cx="${X(p.ch)}" cy="${Y(p.z)}" r="4" fill="#db2777"/><text x="${X(p.ch)+5}" y="${Y(p.z)-5}" font-size="10" fill="#9d174d">${esc(p.name)}</text>`);});
   // frame + titles
@@ -1685,12 +1704,39 @@ function drawSection(){const d=secData;if(!d)return;const BUFv=d.buf;const svg=$
   o.push(`<text x="${ml}" y="${H0-4}" font-size="10" fill="#444">Chainage (m) from the green start · EL (m) · components within ${BUFv} m projected · Kaimur base dashed</text>`);
   svg.setAttribute('viewBox',`0 0 ${W0} ${H0}`);svg.setAttribute('width',W0);svg.setAttribute('height',H0);svg.innerHTML=o.join('');
   const UL=[['Kaimur Group',UC.K],['Semri Group',UC.S],['Older alluvium',UC.O],['Newer alluvium',UC.N]];
-  $('#seclegend').innerHTML=UL.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+legend.map(([n,t,c])=>`<span><i style="background:${c}"></i><b>${esc(n)}</b> ${t}</span>`).join('')+d.faults.map(f=>`<span><i style="background:#111"></i><b>${esc(f.name)}</b> at ch ${f0(f.ch)}</span>`).join('');}
+  $('#seclegend').innerHTML=UL.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+legend.map(([n,t,c])=>`<span><i style="background:${c}"></i><b>${esc(n)}</b> ${t}</span>`).join('')+d.faults.map(f=>`<span><i style="background:#111"></i><b>${esc(f.name)}</b> at ch ${f0(f.ch)}</span>`).join('')+(d.maps||[]).map(f=>`<span><i style="background:${f.col}"></i><b>${esc(f.name)}</b> (mapped) at ch ${f0(f.ch)}</span>`).join('');}
 function show3DSection(){while(secCurtain.children.length)secCurtain.remove(secCurtain.children[0]);if(!secData||!$('#sec3d').checked)return;const d=secData;
   const w=wall({x:d.S.map(s=>s.x),y:d.S.map(s=>s.y),t:d.S.map(s=>s.t.slice(0,4))},'Drawn section','section');secCurtain.add(w);}
 function sectionCSV(){const d=secData;const r=[['chainage_m','E','N','ground_EL','surface_unit','kaimur_base_EL']];d.S.forEach(s=>r.push([f1(s.ch),f1(s.x+E0),f1(s.y+N0),f1(s.t[3]),unitAtSurface(s.x,s.y).name,f1(s.t[4])]));
   r.push([]);r.push(['crossing','chainage_from','chainage_to','EL_min','EL_max']);d.comp.forEach(c=>{if(c.kind==='box')r.push([c.name,f1(c.c0),f1(c.c1),f1(c.zb),f1(c.zt)]);else r.push([c.name,f1(c.pts[0][0]),f1(c.pts[c.pts.length-1][0]),f1(Math.min(...c.pts.map(q=>q[1]))),f1(Math.max(...c.pts.map(q=>q[1])))]);});
   d.faults.forEach(f=>r.push([f.name,f1(f.ch)]));d.bhs.forEach(b=>r.push([b.name+' (projected '+f0(b.off)+' m)',f1(b.ch),'',f1(b.z1),f1(b.z0)]));return csvText(r);}
+
+// ================= FIELD MAPPING (points, lines, polygons) =================
+const FTYPES=[['contact','Geological contact','#7c3aed'],['fault','Fault','#111111'],['shear','Shear zone','#b91c1c'],['lineament','Lineament','#c026d3'],['joint','Joint trace','#0891b2'],['bedding','Bedding trace','#65a30d'],
+ ['outcrop','Outcrop boundary','#a16207'],['slide','Slide / landslide boundary','#dc2626'],['crack','Tension crack','#ea580c'],['seepage','Seepage / spring zone','#0284c7'],['overburden','Overburden / debris limit','#ca8a04'],
+ ['dam','Dam axis / boundary','#8d7b68'],['intake','Intake / structure outline','#64748b'],['portal','Portal / adit','#0ca678'],['pit','Pit / trench / borehole site','#e8b04a'],['road','Road / track','#6b7280'],['other','Other','#f97316']];
+const FTC=t=>(FTYPES.find(f=>f[0]===t)||[0,0,'#db2777'])[2];const FTN=t=>(FTYPES.find(f=>f[0]===t)||[0,'Field data'])[1];
+const mapG=grp('mapdraw');const MAP={geom:'line',v:[]};
+function mapUI(){const on=mode==='map';$('#mfdraw').hidden=!on;$('#mf-start').hidden=on;['point','line','poly'].forEach(g=>$('#mf-g-'+g).setAttribute('aria-pressed',MAP.geom===g));$('#mf-struct').hidden=MAP.geom!=='point';$('#mf-gps').hidden=!(on&&watch!==null);}
+function mapStart(){setMode('map');MAP.v=[];mapDraw();mapUI();}
+function mapCancel(){MAP.v=[];mapDraw();setMode('off');mapUI();}
+function mapAdd(P){if(MAP.geom==='point')MAP.v=[P];else MAP.v.push(P);mapDraw();}
+function mapDraw(){while(mapG.children.length)mapG.remove(mapG.children[0]);const col=new THREE.Color(FTC($('#mf-type').value)).getHex();
+  MAP.v.forEach((p,i)=>mapG.add(marker(p.x,p.y,groundAt(p.x,p.y)+3,i===0?0x16a34a:col,4.5)));
+  if(MAP.v.length>1){const arr=MAP.v.map(p=>[p.x,p.y,0]);if(MAP.geom==='poly'&&MAP.v.length>2)arr.push(arr[0]);mapG.add(lineThrough(arr,col,true));}
+  let t='';const v=MAP.v;if(v.length){if(MAP.geom==='point'){const p=v[0];t=`${enStr(p.x,p.y)} · EL ${f1(groundAt(p.x,p.y))} · ${esc(unitAtSurface(p.x,p.y).name)}`;}
+    else{let L=0;for(let i=0;i<v.length-1;i++)L+=Math.hypot(v[i+1].x-v[i].x,v[i+1].y-v[i].y);t=`${v.length} vertices · ${f1(L)} m`;
+      if(MAP.geom==='poly'&&v.length>2){let A=0;for(let i=0;i<v.length;i++){const p=v[i],q=v[(i+1)%v.length];A+=p.x*q.y-q.x*p.y;}t+=` · area ${f0(Math.abs(A)/2)} m² (${f2(Math.abs(A)/2e4)} ha)`;}
+      if(MAP.geom==='line'&&v.length>1){const az=(Math.atan2(v[v.length-1].x-v[0].x,v[v.length-1].y-v[0].y)*180/Math.PI+360)%180;t+=` · trend N${f0(az).padStart(3,'0')}°`;}}}
+  $('#mf-info').innerHTML=t||'Tap the model to place '+(MAP.geom==='point'?'the point':'vertices')+(watch!==null?', or use “Add vertex at my GPS position”':'')+'.';}
+function mapGPS(){if(!lastFix){toast('No GPS fix yet');return;}if(!inModel(lastFix.x,lastFix.y)){toast('Your position is outside the model area');return;}if(lastFix.acc>TR.maxAcc()){toast(`GPS error ±${f0(lastFix.acc)} m is above the limit`);}
+  mapAdd({x:lastFix.x,y:lastFix.y,z:groundAt(lastFix.x,lastFix.y),gps:true});}
+function mapSave(){const v=MAP.v,g=MAP.geom;if(!v.length||(g==='line'&&v.length<2)||(g==='poly'&&v.length<3)){toast(g==='point'?'Place the point first':g==='line'?'A line needs 2 or more vertices':'An area needs 3 or more vertices');return;}
+  const ft=$('#mf-type').value;const nm=($('#mf-name').value.trim()||FTN(ft)).slice(0,80);const note=$('#mf-note').value.trim().slice(0,500);const src=v.some(p=>p.gps)?'mapped by GPS':'mapped on model';
+  const it={kind:g,ftype:ft,name:nm,note,src,e:+(v[0].x+E0).toFixed(2),n:+(v[0].y+N0).toFixed(2),el:+groundAt(v[0].x,v[0].y).toFixed(1)};const [la,lo]=utm2ll(it.e,it.n);it.lat=+la.toFixed(7);it.lon=+lo.toFixed(7);
+  if(g!=='point'){it.pts=v.map(p=>[+(p.x+E0).toFixed(1),+(p.y+N0).toFixed(1),+groundAt(p.x,p.y).toFixed(1)]);let L=0;for(let i=0;i<v.length-1;i++)L+=Math.hypot(v[i+1].x-v[i].x,v[i+1].y-v[i].y);if(g==='poly'){L+=Math.hypot(v[0].x-v[v.length-1].x,v[0].y-v[v.length-1].y);let A=0;for(let i=0;i<v.length;i++){const p=v[i],q=v[(i+1)%v.length];A+=p.x*q.y-q.x*p.y;}it.area=+(Math.abs(A)/2).toFixed(0);}it.len=+L.toFixed(1);}
+  else{const dip=parseFloat($('#mf-dip').value),dd=parseFloat($('#mf-dd').value);if(isFinite(dip)&&isFinite(dd)){if(dip<0||dip>90||dd<0||dd>=360){toast('Dip 0–90°, dip direction 0–359°');return;}it.dip=dip;it.dd=dd;it.stype=$('#mf-stype').value;}}
+  fpAdd(it);MAP.v=[];mapDraw();$('#mf-name').value='';$('#mf-note').value='';$('#mf-dip').value='';$('#mf-dd').value='';}
 
 // ================= FIELD POINTS STORE =================
 const FP={items:[],mode:'local',col:null,onChange:null};
@@ -1707,10 +1753,17 @@ async function fpDel(id){if(FP.mode==='shared'){try{await FP.col.doc(id).delete(
 function renderFP(){while(fpG.children.length)fpG.remove(fpG.children[0]);labs.filter(l=>l.g==='fpts').forEach(l=>l.e.remove());for(let i=labs.length-1;i>=0;i--)if(labs[i].g==='fpts')labs.splice(i,1);
   const list=$('#fplist');list.innerHTML='';
   FP.items.slice().sort((a2,b)=>String(b.t).localeCompare(String(a2.t))).forEach(it=>{const x=it.e-E0,y=it.n-N0;
-    if(it.pts&&it.pts.length>1){const arr=it.pts.map(q=>[q[0]-E0,q[1]-N0,q[2]||0]);fpG.add(lineThrough(arr,0xdb2777,true));}
-    else if(inModel(x,y)){const m=marker(x,y,groundAt(x,y)+4,0xdb2777,6);m.userData={kind:'wcs',name:'Field point: '+(it.name||''),info:esc(it.note||'')};fpG.add(m);mkLabel(it.name||'point',[x,y,groundAt(x,y)+30],'b','fpts');}
-    const li=document.createElement('div');li.className='fp';const t=document.createElement('div');const nm=document.createElement('b');nm.textContent=it.name||(it.pts?'track':'point');t.appendChild(nm);
-    const sm=document.createElement('div');sm.className='k';const u=inModel(x,y)?unitAtSurface(x,y).name:'outside model';sm.textContent=(it.pts?`${it.pts.length} pts · `:`EL ${it.el!=null?f1(it.el):'–'} · `)+u+(it.src?` · ${it.src}`:'')+(it.t?` · ${new Date(it.t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}`:'');t.appendChild(sm);
+    const colH=it.ftype?new THREE.Color(FTC(it.ftype)).getHex():0xdb2777;const info=`${esc(FTN(it.ftype))}${it.len?` · ${f1(it.len)} m`:''}${it.area?` · ${f0(it.area)} m²`:''}${it.dip!=null?` · ${esc(it.stype||'plane')} ${it.dip}°/${String(it.dd).padStart(3,'0')}°`:''}<br>${esc(it.note||'')}`;
+    if(it.pts&&it.pts.length>1){const arr=it.pts.map(q=>[q[0]-E0,q[1]-N0,q[2]||0]);if(it.kind==='poly'){arr.push(arr[0]);
+        try{const v2=it.pts.map(q=>new THREE.Vector2(q[0]-E0,q[1]-N0));const tri=THREE.ShapeUtils.triangulateShape(v2,[]);const pos=[];tri.forEach(t=>t.forEach(k=>{const q=v2[k];pos.push(q.x,groundAt(q.x,q.y)+2.5-ZREF,-q.y);}));
+          const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const fm=new THREE.Mesh(g2,new THREE.MeshBasicMaterial({color:colH,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));fm.userData={kind:'wcs',name:it.name||'Mapped area',info};fm.renderOrder=8;fpG.add(fm);}catch(e){}}
+      fpG.add(lineThrough(arr,colH,true));if(it.kind){const q=it.pts[Math.floor(it.pts.length/2)];if(inModel(q[0]-E0,q[1]-N0))mkLabel(it.name||'',[q[0]-E0,q[1]-N0,groundAt(q[0]-E0,q[1]-N0)+25],'b','fpts');}}
+    else if(inModel(x,y)){const gz=groundAt(x,y);const m=marker(x,y,gz+4,colH,6);m.userData={kind:'wcs',name:(it.ftype?FTN(it.ftype)+': ':'Field point: ')+(it.name||''),info};fpG.add(m);
+      if(it.dip!=null){const d=it.dip*Math.PI/180,a=it.dd*Math.PI/180;const disc=new THREE.Mesh(new THREE.CircleGeometry(14,32),new THREE.MeshLambertMaterial({color:colH,side:THREE.DoubleSide,transparent:true,opacity:.85}));
+        disc.position.copy(W(x,y,gz+16));disc.lookAt(disc.position.clone().add(new THREE.Vector3(Math.sin(d)*Math.sin(a),Math.cos(d),-Math.sin(d)*Math.cos(a))));disc.userData=m.userData;fpG.add(disc);}
+      mkLabel((it.name||'point')+(it.dip!=null?` ${it.dip}/${String(it.dd).padStart(3,'0')}`:''),[x,y,gz+34],'b','fpts');}
+    const li=document.createElement('div');li.className='fp';const t=document.createElement('div');const nm=document.createElement('b');nm.textContent=it.name||(it.pts?'track':'point');if(it.ftype){nm.style.borderLeft=`4px solid ${FTC(it.ftype)}`;nm.style.paddingLeft='5px';}t.appendChild(nm);
+    const sm=document.createElement('div');sm.className='k';const u=inModel(x,y)?unitAtSurface(x,y).name:'outside model';sm.textContent=(it.ftype?FTN(it.ftype)+' · ':'')+(it.kind==='poly'?`area ${f0(it.area||0)} m² · `:it.pts?`${it.pts.length} pts${it.len?' · '+f1(it.len)+' m':''} · `:`EL ${it.el!=null?f1(it.el):'–'} · `)+(it.dip!=null?`${it.stype||'plane'} ${it.dip}°/${String(it.dd).padStart(3,'0')}° · `:'')+u+(it.src?` · ${it.src}`:'')+(it.t?` · ${new Date(it.t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}`:'');t.appendChild(sm);
     if(it.note){const nt=document.createElement('div');nt.textContent=it.note;nt.className='note';t.appendChild(nt);}
     const bs=document.createElement('div');bs.className='views';const go2=document.createElement('button');go2.textContent='Show';go2.onclick=()=>flyTo([x,y,groundAt(x,y)+80]);const del=document.createElement('button');del.textContent='Delete';del.onclick=()=>fpDel(it.id);bs.append(go2,del);
     li.append(t,bs);list.appendChild(li);});
@@ -1777,7 +1830,7 @@ function onFix(pos){const {latitude:la,longitude:lo,accuracy:acc,altitude:alt,al
   trkAdd(E,N,alt,acc,pos.timestamp||Date.now());
   gpsStatus(rows(R));}
 function onErr(e){if(e&&(e.code===2||e.code===3)&&watch!==null){const st=$('#trkstat');if(TR.on)st.textContent='GPS signal weak – still trying…';else gpsStatus('GPS signal weak – still trying… (move to open sky)');return;}const inClaude=!!window.claude;gpsStatus(`<span style="color:var(--bad)">Location not available${e&&e.message?': '+esc(e.message):''}.</span> `+(inClaude?'claude.ai blocks location for artifact pages: use the standalone HTML file opened over https, or import a GPX/KML/CSV from a GPS app below.':'Allow location for this page in the browser settings. Safari may refuse location to a file opened from Files: put the file on an https site, or import a GPX/KML/CSV below.'));stopGPS(true);}
-function startGPS(){if(!navigator.geolocation){onErr({message:'this browser has no location service'});return;}gpsStatus('Waiting for a GPS fix…');watch=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});$('#g-start').hidden=true;$('#g-stop').hidden=false;$('#g-here').hidden=false;}
+function startGPS(){if(!navigator.geolocation){onErr({message:'this browser has no location service'});return;}gpsStatus('Waiting for a GPS fix…');watch=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});$('#g-start').hidden=true;$('#g-stop').hidden=false;$('#g-here').hidden=false;mapUI();}
 function stopGPS(keep){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$('#g-start').hidden=false;$('#g-stop').hidden=true;$('#g-here').hidden=true;if(TR.on){TR.paused=true;TR.wake(false);trkUI();trkStats();}if(!keep)while(gpsG.children.length)gpsG.remove(gpsG.children[0]);}
 
 // ================= wire UI =================
@@ -1806,11 +1859,14 @@ $('#t-recover').onclick=()=>{$('#trkrecover').hidden=true;trkStart();};$('#t-rec
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&TR.on&&!TR.paused)TR.wake(true);});
 trkUI();
 $('#g-here').onclick=()=>{if(!lastFix)return;const [E,N]=[lastFix.x+E0,lastFix.y+N0];fpAdd({name:($('#fpname').value.trim()||'GPS point').slice(0,80),note:$('#fpnote').value.trim().slice(0,500)+(lastFix.acc?` (GPS ±${f0(lastFix.acc)} m)`:''),e:+E.toFixed(2),n:+N.toFixed(2),el:lastFix.alt??(inModel(lastFix.x,lastFix.y)?groundAt(lastFix.x,lastFix.y):null),lat:lastFix.la,lon:lastFix.lo,src:'gps'});};
-$('#fpcsv').onclick=()=>{const r=[['name','note','E','N','EL','lat','lon','source','saved','track_points']];FP.items.forEach(i=>r.push([i.name,i.note,i.e,i.n,i.el,i.lat,i.lon,i.src,i.t,i.pts?i.pts.length:'']));saveFile('sonbhadra_field_points.csv',csvText(r));};
+$('#fpcsv').onclick=()=>{const r=[['name','type','geometry','note','E','N','EL','lat','lon','dip','dip_direction','structure','length_m','area_m2','source','saved','vertices_E_N']];FP.items.forEach(i=>r.push([i.name,i.ftype?FTN(i.ftype):'',i.kind||(i.pts?'track':'point'),i.note,i.e,i.n,i.el,i.lat,i.lon,i.dip??'',i.dd??'',i.stype||'',i.len??'',i.area??'',i.src,i.t,i.pts?i.pts.map(q=>q[0]+' '+q[1]).join('; '):'']));saveFile('sonbhadra_field_points.csv',csvText(r));};
 $('#fpkml').onclick=()=>saveFile('sonbhadra_field_points.kml',kmlDoc(FP.items));
 $('#c-fpts').addEventListener('change',e=>{fpG.visible=e.target.checked;impG.visible=e.target.checked;});
 if(!window.claude){$('#fpmode').textContent='Saved on this device only (this browser). Export to share.';}
-setMode('off');renderFP();
+$('#mf-start').onclick=mapStart;$('#mf-cancel').onclick=mapCancel;$('#mf-save').onclick=mapSave;$('#mf-undo').onclick=()=>{MAP.v.pop();mapDraw();};$('#mf-gps').onclick=mapGPS;
+['point','line','poly'].forEach(g=>$('#mf-g-'+g).onclick=()=>{MAP.geom=g;if(g==='point'&&MAP.v.length>1)MAP.v=MAP.v.slice(-1);mapDraw();mapUI();});$('#mf-type').addEventListener('change',mapDraw);
+$('#mf-type').innerHTML=FTYPES.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('');
+setMode('off');renderFP();mapUI();
 return {active:()=>mode!=='off',tap};
 })();
 

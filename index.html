@@ -113,7 +113,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 <aside class="panel" aria-label="Model controls">
   <div>
     <h1>Sonbhadra PSP (THDC-01, 1200&nbsp;MW) · 3D geological model</h1>
-    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.7 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
+    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.8 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
   </div>
   <div class="verdict" id="verdict"><b>Status: pre-feasibility, geology from the 1:50,000 GSI map only.</b> The <b>Kaimur Group</b> (sandstone) forms the plateau and scarp and the <b>Semri Group</b> the scarp foot, so the upper reservoir, intake and headraces are in Kaimur, while the shaft foot, pressure tunnels, <b>pit powerhouse</b>, tailrace and lower reservoir are in Semri. <b>Fault F4</b> crosses the west dam and lies within ~45–90&nbsp;m of both PFR headraces at the intake. N–S faults <b>F7</b> and <b>F6</b> lie ~190&nbsp;m and ~380&nbsp;m east of the pit. The E–W line <b>F5?</b> (fault or drainage) crosses the lower-reservoir dams. Use <b>Layout options</b> to switch Alt-1 to Alt-3 on and compare them. Reservoir levels are from the PFR; the other levels are assumed. No boreholes or geophysics yet.</div>
 
@@ -174,7 +174,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
     <div class="note">Head check: pick an upper and a lower reservoir (PFR or your options).</div>
     <div class="row"><select id="rs-pu" aria-label="Upper reservoir" style="flex:1;min-width:0"></select><select id="rs-pl" aria-label="Lower reservoir" style="flex:1;min-width:0"></select></div>
     <div id="rs-head"></div>
-    <div class="views"><button id="rs-csv">Export options CSV</button></div>
+    <div class="views"><button id="rs-csv">Export options CSV</button><button id="rs-delall">Delete all options</button></div>
   </div>
 
   <div class="grp" id="g-gps"><h2>GPS &amp; field points</h2>
@@ -1797,7 +1797,9 @@ function renderFP(){while(fpG.children.length)fpG.remove(fpG.children[0]);labs.f
     li.append(t,bs);list.appendChild(li);if(it.ftype){const l2=li.cloneNode(true);const b2=l2.querySelector('.views');b2.innerHTML='';const g3=document.createElement('button');g3.textContent='Show';g3.onclick=go2.onclick;b2.append(g3,delBtn(it.id));$('#mflist').appendChild(l2);}});
   $('#fpcount').textContent=FP.items.length?`${FP.items.length} saved`:'none saved yet';try{resUI();}catch(e){}const nm2=FP.items.filter(i=>i.ftype).length;$('#mfcount').textContent=nm2?`${nm2} saved`:'none saved yet';}
 function delBtn(id,after){const b=document.createElement('button');b.textContent='Delete';b.onclick=()=>{if(b.dataset.arm){fpDel(id);if(after)after();}else{b.dataset.arm=1;b.textContent='Tap again to delete';b.style.color='#b91c1c';setTimeout(()=>{delete b.dataset.arm;b.textContent='Delete';b.style.color='';},6000);}};return b;}
-function showFeature(id){const it=FP.items.find(i=>i.id===id);if(!it)return;const x=it.e-E0,y=it.n-N0;const cardb=$('#cardb');
+function showFeature(id){if(typeof RS!=='undefined'){const o=RS.opts.find(q=>q.id===id);if(o){const R=o.R,ok=R&&!R.err&&!R.short;$('#cardb').innerHTML=`<strong>${esc(o.inp.name)}</strong><div class="k">${o.inp.role==='upper'?'Upper':o.inp.role==='lower'?'Lower':'Other'} reservoir option${ok?` · FRL ${f1(R.frl)} / MDDL ${f1(R.mddl)} · crest ${f1(R.crest)} · max dam ${f1(R.hgt)} m`:''}</div><div class="views" id="rscard"></div>`;
+  const d=document.createElement('button');d.textContent='Details';d.onclick=()=>{$('#card').hidden=true;resDetails(o);};$('#rscard').append(d,delBtn(o.id,()=>{$('#card').hidden=true;}));$('#card').hidden=false;return;}}
+  const it=FP.items.find(i=>i.id===id);if(!it)return;const x=it.e-E0,y=it.n-N0;const cardb=$('#cardb');
   cardb.innerHTML=`<strong>${esc(it.name||FTN(it.ftype))}</strong><div class="k">${esc(it.ftype?FTN(it.ftype):'Field point')}${it.kind==='poly'?` · area ${f0(it.area||0)} m²`:''}${it.len?` · ${f1(it.len)} m`:''}${it.dip!=null?` · ${esc(it.stype||'plane')} ${it.dip}°/${String(it.dd).padStart(3,'0')}°`:''}${it.src?' · '+esc(it.src):''}</div><div class="k">E ${Math.round(it.e)} · N ${Math.round(it.n)}${it.pts?` · ${it.pts.length} vertices`:''}</div><p>${esc(it.note||'')}</p><div class="views" id="fcbtn"></div>`;
   const go=document.createElement('button');go.textContent='Show';go.onclick=()=>flyTo([x,y,groundAt(x,y)+80]);const cl=()=>{$('#card').hidden=true;};$('#fcbtn').append(go,delBtn(id,cl));$('#card').hidden=false;}
 
@@ -1991,7 +1993,7 @@ function resEval(inp){const t0=performance.now();if(inp.v.length<(inp.geom==='ri
   R.eac=[];const top=Math.ceil(R.crest/5)*5;for(let h=Math.floor(zmin/5)*5+5;h<=top;h+=5){const [v,a]=volAt(C,h);R.eac.push([h,a/1e4,v/1e6]);}
   R.ms=Math.round(performance.now()-t0);return R;}
 // ---- 3D drawing of an option: water clipped exactly to the boundary / dam axis on a 2.5 m mask; the terrain shapes the shoreline
-function resMesh(R,col){const g=new THREE.Group();if(!R||R.err||R.short)return g;const C=R.C,h=R.frl;
+function resMesh(R,col,rid){const g=new THREE.Group();if(!R||R.err||R.short)return g;const C=R.C,h=R.frl;
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0;for(let k=0;k<C.lv.length;k++)if(C.lv[k]<=h){n++;const x=C.xs[k],y=C.ys[k];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
   if(n){x0-=SS/2;x1+=SS/2;y0-=SS/2;y1+=SS/2;const w=Math.round((x1-x0)/SS),hh=Math.round((y1-y0)/SS);const cv=document.createElement('canvas');cv.width=w;cv.height=hh;const cx=cv.getContext('2d');const im=cx.createImageData(w,hh);
     const cc=new THREE.Color(col);const R8=Math.round(cc.r*255),G8=Math.round(cc.g*255),B8=Math.round(cc.b*255);
@@ -1999,7 +2001,7 @@ function resMesh(R,col){const g=new THREE.Group();if(!R||R.err||R.short)return g
     cx.putImageData(im,0,0);const tx=new THREE.CanvasTexture(cv);tx.magFilter=THREE.NearestFilter;tx.minFilter=THREE.LinearFilter;tx.generateMipmaps=false;
     const pg=new THREE.PlaneGeometry(x1-x0,y1-y0);const wm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.6,alphaTest:.2,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,clippingPlanes:clipList}));
     wm.rotation.x=-Math.PI/2;wm.position.set((x0+x1)/2,h-ZREF,-(y0+y1)/2);wm.renderOrder=9;
-    wm.userData={kind:'wcs',name:R.inp.name,info:`FRL ${f1(R.frl)} · MDDL ${f1(R.mddl)} · crest ${f1(R.crest)}<br>Live ${f2(R.inp.live)} MCM · max dam height ${f1(R.hgt)} m above ground`};g.add(wm);}
+    wm.userData={kind:'wcs',fid:rid,name:R.inp.name,info:`FRL ${f1(R.frl)} · MDDL ${f1(R.mddl)} · crest ${f1(R.crest)}<br>Live ${f2(R.inp.live)} MCM · max dam height ${f1(R.hgt)} m above ground`};g.add(wm);}
   // dams: embankment / gravity section abutting the high ground at each end
   const ccw=(()=>{if(!C.closed)return 0;let A=0;const P0=C.P;for(let i=0;i<P0.length;i++){const p=P0[i],q=P0[(i+1)%P0.length];A+=p[0]*q[1]-q[0]*p[1];}return A>0?1:-1;})();
   const seed=R.inp.seed?[R.inp.seed[0]-E0,R.inp.seed[1]-N0]:null;const zc=R.crest-ZREF,hw=Math.max(2,(R.inp.cw||8)/2);const emb=R.inp.dtype==='emb';
@@ -2016,7 +2018,7 @@ function resMesh(R,col){const g=new THREE.Group();if(!R||R.err||R.short)return g
       faceU.push(cAu[0],zc,-cAu[1],...tAu,...tBu,cAu[0],zc,-cAu[1],...tBu,cBu[0],zc,-cBu[1]);
       faceD.push(cAd[0],zc,-cAd[1],...tBd,...tAd,cAd[0],zc,-cAd[1],cBd[0],zc,-cBd[1],...tBd);}
     if(lab&&d.maxAt){const [x,y]=d.maxAt;mkLabel(`${R.inp.name} · ${d.name}: H ${f0(d.maxH)} m, L ${f0(d.len)} m`,[x,y,R.crest+25+di*12],'b','resopts');}});
-  const info={kind:'wcs',name:R.inp.name+' – dams',info:`Crest EL ${f1(R.crest)} · ${(R.dam.dams||[]).length} dam(s), total ${f0(R.dam.len)} m · max ${f1(R.hgt)} m above ground; each abuts ground above crest level`};
+  const info={kind:'wcs',fid:rid,name:R.inp.name+' – dams',info:`Crest EL ${f1(R.crest)} · ${(R.dam.dams||[]).length} dam(s), total ${f0(R.dam.len)} m · max ${f1(R.hgt)} m above ground; each abuts ground above crest level`};
   const mk=(arr,colr)=>{if(!arr.length)return;const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));gg.computeVertexNormals();const m=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({color:colr,side:THREE.DoubleSide,clippingPlanes:clipList}));m.userData=info;g.add(m);};
   mk(crestP,0x6b7075);mk(faceU,emb?0x9aa0a6:0xb8bcc2);mk(faceD,emb?0x8d8a7e:0xb8bcc2);
   g.add(lineThrough(C.P.concat(C.closed?[C.P[0]]:[]).map(([x,y])=>[x,y,0]),col,true));
@@ -2031,7 +2033,7 @@ function terrainExcav(list){const pa=terrain.geometry.attributes.position;const 
   if(any||terrCut){pa.needsUpdate=true;terrain.geometry.computeVertexNormals();}terrCut=any;}
 const RCOL=['#0891b2','#7c3aed','#ea580c','#059669','#be123c','#4f46e5','#ca8a04'];
 function resRedrawOpts(){while(resOG.children.length)resOG.remove(resOG.children[0]);labs.filter(l=>l.g==='resopts').forEach(l=>l.e.remove());for(let i=labs.length-1;i>=0;i--)if(labs[i].g==='resopts')labs.splice(i,1);
-  RS.opts.forEach((o,k)=>{o.col=RCOL[k%RCOL.length];if(o.show!==false&&o.R)resOG.add(resMesh(o.R,new THREE.Color(o.col).getHex()));});terrainExcav(RS.opts.filter(o=>o.show!==false).map(o=>o.R).concat(RS.cur?[RS.cur]:[]));}
+  RS.opts.forEach((o,k)=>{o.col=RCOL[k%RCOL.length];if(o.show!==false&&o.R)resOG.add(resMesh(o.R,new THREE.Color(o.col).getHex(),o.id));});terrainExcav(RS.opts.filter(o=>o.show!==false).map(o=>o.R).concat(RS.cur?[RS.cur]:[]));}
 // ---- drawing
 function resDraw(){while(resDrawG.children.length)resDrawG.remove(resDrawG.children[0]);const v=RS.v;
   v.forEach((p,i)=>resDrawG.add(marker(p.x,p.y,groundAt(p.x,p.y)+3,i===0?0x16a34a:0x0891b2,4.5)));
@@ -2060,21 +2062,23 @@ function resHTML(R,withSave){if(R.err)return `<div class="note" style="color:#b9
   if(i.geom==='ring'&&i.bed!=='nat')rows.push(['Excavation',`cut ~${f2(R.C.cut/1e6)} Mm³ · fill ~${f2(R.C.fill/1e6)} Mm³ (side slopes ignored)`+(i.dtype==='emb'&&R.dam.vol>0?` · cut is ${f0(100*R.C.cut/R.dam.vol)}% of the embankment volume`:'')]);
   if(isFinite(R.leak))rows.push(['Basin spill level',`EL ${f1(R.leak)} (lowest saddle on the rim within the model)`]);
   const eac=`<details><summary class="k">Elevation–area–capacity table (${R.eac.length} levels)</summary><table class="cmp"><tr><th>EL (m)</th><th>Area (ha)</th><th>Capacity (MCM)</th></tr>${R.eac.map(r=>`<tr><td>${r[0]}</td><td>${f1(r[1])}</td><td>${f2(r[2])}</td></tr>`).join('')}</table></details>`;
-  return W2+`<table class="cmp">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>${eac}<div class="views"><button data-rs="eac">Copy E-A-C table</button>${withSave?'<button data-rs="save"><b>Save option</b></button>':''}</div>
+  return W2+`<table class="cmp">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>${eac}<div class="views"><button data-rs="eac">Copy E-A-C table</button>${withSave?'<button data-rs="save"><b>Save option</b></button><button data-rs="discard">Discard</button>':''}</div>
    <div class="note">Capacity from the 10 m DEM (Copernicus GLO-30, resampled). Dam quantities are order-of-magnitude for comparing options; freeboard, stripping and slopes are your inputs.</div>`;}
 function resEvaluate(){const inp=resInputs();$('#rsres').innerHTML='<div class="note">Computing…</div>';setTimeout(()=>{const R=resEval(inp);RS.cur=R;$('#rsres').innerHTML=resHTML(R,true);resDraw();},20);}
 function eacCSV(R){return csvText([['EL_m','area_ha','capacity_MCM'],...R.eac.map(r=>[r[0],r[1].toFixed(2),r[2].toFixed(3)])]);}
-$('#rsres').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RS.cur)return;if(b.dataset.rs==='eac')copyText(eacCSV(RS.cur));
+$('#rsres').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RS.cur)return;if(b.dataset.rs==='discard'){RS.cur=null;RS.v=[];RS.seed=null;$('#rsres').innerHTML='';resDraw();resRedrawOpts();toast('Discarded');return;}if(b.dataset.rs==='eac')copyText(eacCSV(RS.cur));
   if(b.dataset.rs==='save'){const R=RS.cur;if(R.err||R.short){toast('Nothing to save');return;}const o={id:'r'+Date.now(),inp:R.inp,show:true,R};RS.opts.push(o);resStore();RS.v=[];RS.seed=null;RS.cur=null;resDraw();$('#rsres').innerHTML='';$('#rs-name').value='';setMode('off');resUI();resRedrawOpts();resList();toast('Option saved on this device');}});
 function headPair(u,l){if(!u||!l)return '';const hmax=u.frl-l.mddl,hmin=u.mddl-l.frl;if(!(hmin>0))return '<div class="note" style="color:#b91c1c">The upper MDDL is below the lower FRL.</div>';const r=hmax/hmin;const V=Math.min(u.live,l.live)*1e6;const E=1000*9.81*((hmax+hmin)/2)*V*0.85/3.6e9;
   return `<table class="cmp"><tr><td>Gross head</td><td>${f1(hmin)}–${f1(hmax)} m · Hmax/Hmin ${r.toFixed(2)}${r>1.3?' <b style="color:#b45309">(high for reversible units: commonly kept below about 1.25–1.3)</b>':''}</td></tr>
     <tr><td>Storage energy</td><td>~${f0(E)} MWh from ${f2(V/1e6)} MCM at mean head, η 0.85 assumed · ~${f1(E/1200)} h at 1200 MW</td></tr></table>`;}
+function resDetails(o){const R=o.R;RS.cur=null;$('#rsres').innerHTML=`<div class="h3">${esc(o.inp.name)} <span class="k">(saved option)</span></div>`+resHTML(R,false)+'<div class="views" id="rsdelrow"></div>';RS.cur=R;$('#rsdelrow').append(delBtn(o.id,()=>{$('#rsres').innerHTML='';RS.cur=null;}));$('#rsdelrow button').textContent='Delete this option';
+  const c=R&&R.C&&R.C.P[0];if(c)flyTo([c[0],c[1],groundAt(c[0],c[1])+80]);$('#g-res').scrollIntoView({block:'nearest'});}
 function resList(){const box=$('#rslist');box.innerHTML='';
   RS.opts.forEach(o=>{const R=o.R;const li=document.createElement('div');li.className='fp';const t=document.createElement('div');
     t.innerHTML=`<b style="border-left:4px solid ${o.col};padding-left:5px">${esc(o.inp.name)}</b><div class="k">${o.inp.role==='upper'?'Upper':o.inp.role==='lower'?'Lower':'Other'} · ${o.inp.geom==='ring'?'ring boundary':'dam axis'} · ${R&&!R.err&&!R.short?`FRL ${f1(R.frl)} / MDDL ${f1(R.mddl)} · crest ${f1(R.crest)} · H ${f1(R.hgt)} m · ${R.dam.dams.length} dam(s), ${f0(R.dam.len)} m · live ${f2(o.inp.live)} MCM${o.inp.bed!=='nat'&&o.inp.geom==='ring'?` · cut ${f2(R.C.cut/1e6)} Mm³`:''}`:'not feasible as drawn'}</div>`;
     const bs=document.createElement('div');bs.className='views';const cb=document.createElement('label');cb.className='t';cb.innerHTML=`<input type="checkbox" ${o.show!==false?'checked':''}> show`;cb.querySelector('input').onchange=e=>{o.show=e.target.checked;resStore();resRedrawOpts();};
-    const sh=document.createElement('button');sh.textContent='Details';sh.onclick=()=>{RS.cur=null;$('#rsres').innerHTML=`<div class="h3">${esc(o.inp.name)}</div>`+resHTML(R,false);RS.cur=R;const c=R&&R.C&&R.C.P[0];if(c)flyTo([c[0],c[1],groundAt(c[0],c[1])+80]);};
-    bs.append(cb,sh,delBtn(o.id,null));li.append(t,bs);box.appendChild(li);});
+    const sh=document.createElement('button');sh.textContent='Details';sh.onclick=()=>resDetails(o);
+    bs.append(cb,sh,delBtn(o.id,()=>{if(RS.cur===o.R){$('#rsres').innerHTML='';RS.cur=null;}}));li.append(t,bs);box.appendChild(li);});
   // pairing for head and energy
   const all=[...RES_PFR,...RS.opts.filter(o=>o.R&&!o.R.err&&!o.R.short).map(o=>({id:o.id,name:o.inp.name,role:o.inp.role,frl:o.R.frl,mddl:o.R.mddl,live:o.inp.live}))];
   const opt=r=>all.filter(a=>a.role===r||a.role==='other').map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (FRL ${f1(a.frl)} / MDDL ${f1(a.mddl)})</option>`).join('');
@@ -2088,6 +2092,7 @@ $('#rs-seed').onclick=()=>{RS.seedMode=!RS.seedMode;$('#rs-seed').textContent=RS
 $('#rs-g-ring').onclick=()=>{RS.geom='ring';RS.seed=null;RS.cur=null;resUI();resDraw();};$('#rs-g-axis').onclick=()=>{RS.geom='axis';RS.cur=null;resUI();resDraw();};
 $('#rs-bed').onchange=resUI;$('#rs-from').onchange=e=>{if(e.target.value)resFrom(e.target.value);};
 $('#rs-gps').onclick=()=>{if(!lastFix){toast('No GPS fix yet');return;}if(!inModel(lastFix.x,lastFix.y)){toast('Your position is outside the model area');return;}resAdd({x:lastFix.x,y:lastFix.y,z:groundAt(lastFix.x,lastFix.y),gps:true});};
+$('#rs-delall').onclick=()=>{const b=$('#rs-delall');if(!RS.opts.length){toast('No saved options');return;}if(b.dataset.arm){delete b.dataset.arm;b.textContent='Delete all options';RS.opts=[];resStore();resRedrawOpts();resList();$('#rsres').innerHTML='';toast('All options deleted');}else{b.dataset.arm=1;b.textContent=`Tap again to delete all ${RS.opts.length}`;b.style.color='#b91c1c';setTimeout(()=>{delete b.dataset.arm;b.textContent='Delete all options';b.style.color='';},6000);}};
 $('#rs-pu').onchange=resList;$('#rs-pl').onchange=resList;
 $('#rs-csv').onclick=()=>{const rows=[['name','role','boundary','live_MCM','dead_MCM','bed','bed_value','FRL','MDDL','crest','max_dam_height_m','dam_length_m','dam_volume_Mm3','dams','water_spread_ha','cut_Mm3','fill_Mm3','vertices_E_N']];
   RS.opts.forEach(o=>{const R=o.R,i=o.inp;const ok=R&&!R.err&&!R.short;rows.push([i.name,i.role,i.geom,i.live,i.dead,i.bed,isFinite(i.bedv)?i.bedv:'',ok?R.frl.toFixed(2):'',ok?R.mddl.toFixed(2):'',ok?R.crest.toFixed(2):'',ok?R.hgt.toFixed(1):'',ok?R.dam.len.toFixed(0):'',ok?(R.dam.vol/1e6).toFixed(3):'',ok?R.dam.dams.map(d=>`${d.name} ${d.len.toFixed(0)} m x ${d.maxH.toFixed(1)} m`).join('; '):'',ok?(R.aF/1e4).toFixed(2):'',ok?(R.C.cut/1e6).toFixed(3):'',ok?(R.C.fill/1e6).toFixed(3):'',i.v.map(q=>q.join(' ')).join('; ')]);});

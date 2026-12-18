@@ -113,7 +113,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 <aside class="panel" aria-label="Model controls">
   <div>
     <h1>Sonbhadra PSP (THDC-01, 1200&nbsp;MW) · 3D geological model</h1>
-    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.3 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
+    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.4 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
   </div>
   <div class="verdict" id="verdict"><b>Status: pre-feasibility, geology from the 1:50,000 GSI map only.</b> The <b>Kaimur Group</b> (sandstone) forms the plateau and scarp and the <b>Semri Group</b> the scarp foot, so the upper reservoir, intake and headraces are in Kaimur, while the shaft foot, pressure tunnels, <b>pit powerhouse</b>, tailrace and lower reservoir are in Semri. <b>Fault F4</b> crosses the west dam and lies within ~45–90&nbsp;m of both PFR headraces at the intake. N–S faults <b>F7</b> and <b>F6</b> lie ~190&nbsp;m and ~380&nbsp;m east of the pit. The E–W line <b>F5?</b> (fault or drainage) crosses the lower-reservoir dams. Use <b>Layout options</b> to switch Alt-1 to Alt-3 on and compare them. Reservoir levels are from the PFR; the other levels are assumed. No boreholes or geophysics yet.</div>
 
@@ -147,6 +147,9 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
       <div class="note" id="mf-info"></div>
       <div class="views"><button id="mf-gps" hidden>Add vertex at my GPS position</button><button id="mf-undo">Undo vertex</button><button id="mf-save"><b>Finish &amp; save</b></button><button id="mf-cancel">Cancel</button></div>
     </div>
+    <h3 class="h3">Mapped features <span class="k" id="mfcount"></span></h3>
+    <div class="note">Tap a feature on the model, or use the list, to show or delete it.</div>
+    <div id="mflist"></div>
   </div>
 
   <div class="grp" id="g-gps"><h2>GPS &amp; field points</h2>
@@ -1529,7 +1532,7 @@ function describe(h){const u=h.object.userData;const p=world.worldToLocal(h.poin
   if(u.kind==='zone')return `<strong>${u.z.id} · ${u.z.title}</strong><div class="k">Click for recommendations</div>`;
   const gz=groundAt(p.x,-p.z);return `<strong>${u.name}</strong>${xy}<div>${u.info||''}</div>`+(EL<gz-3&&u.kind==='wcs'?`<div class="k">Depth below ground ~${(gz-EL).toFixed(0)} m · rock here: ${hostAt(p.x,-p.z,EL).name}</div>`:'');}
 function pick(ev,click){if(click&&TOOLS.active()){TOOLS.tap(ev);return;}const h=hitAt(ev);if(!h){tip.hidden=true;return;}const u=h.object.userData;
-  if(click){if(u.kind==='pb'){showPB(u.b);return;}if(u.kind==='zone'){showZone(u.z);return;}}
+  if(click){if(u.fid){tip.hidden=true;TOOLS.showFeature(u.fid);return;}if(u.kind==='pb'){showPB(u.b);return;}if(u.kind==='zone'){showZone(u.z);return;}}
   tip.innerHTML=describe(h);tip.hidden=false;const vr=view.getBoundingClientRect();let x=ev.clientX-vr.left+14,y=ev.clientY-vr.top+14;if(x+330>vr.width)x-=350;if(y+140>vr.height)y-=160;tip.style.left=x+'px';tip.style.top=y+'px';}
 let downAt=null;renderer.domElement.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
 renderer.domElement.addEventListener('pointerup',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<5)pick(e,true);});
@@ -1749,25 +1752,29 @@ FP.items=lsLoad();
   FP.col.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);$('#fpmode').textContent='Shared with everyone who can open this model';}FP.items=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderFP();},e=>{clearTimeout(tm);$('#fpmode').textContent='Shared store unavailable in this view';});}catch(e){}})();
 async function fpAdd(it){it.t=new Date().toISOString();if(FP.mode==='shared'){try{await FP.col.add(it);toast('Field point saved (shared)');}catch(e){toast(e&&e.code==='invalid_argument'?'You have view-only access: cannot save':'Could not save: '+(e&&e.code||'error'));}}
   else{it.id='p'+Date.now();FP.items.push(it);lsSave();renderFP();toast('Saved on this device');}}
-async function fpDel(id){if(FP.mode==='shared'){try{await FP.col.doc(id).delete();}catch(e){toast('Could not delete');}}else{FP.items=FP.items.filter(i=>i.id!==id);lsSave();renderFP();}}
+async function fpDel(id){if(FP.mode==='shared'){try{await FP.col.doc(id).delete();toast('Deleted');}catch(e){toast('Could not delete: only the person who saved it can delete it, or the store is offline');}}else{FP.items=FP.items.filter(i=>i.id!==id);lsSave();renderFP();toast('Deleted');}}
 function renderFP(){while(fpG.children.length)fpG.remove(fpG.children[0]);labs.filter(l=>l.g==='fpts').forEach(l=>l.e.remove());for(let i=labs.length-1;i>=0;i--)if(labs[i].g==='fpts')labs.splice(i,1);
-  const list=$('#fplist');list.innerHTML='';
+  const list=$('#fplist');list.innerHTML='';$('#mflist').innerHTML='';
   FP.items.slice().sort((a2,b)=>String(b.t).localeCompare(String(a2.t))).forEach(it=>{const x=it.e-E0,y=it.n-N0;
     const colH=it.ftype?new THREE.Color(FTC(it.ftype)).getHex():0xdb2777;const info=`${esc(FTN(it.ftype))}${it.len?` · ${f1(it.len)} m`:''}${it.area?` · ${f0(it.area)} m²`:''}${it.dip!=null?` · ${esc(it.stype||'plane')} ${it.dip}°/${String(it.dd).padStart(3,'0')}°`:''}<br>${esc(it.note||'')}`;
     if(it.pts&&it.pts.length>1){const arr=it.pts.map(q=>[q[0]-E0,q[1]-N0,q[2]||0]);if(it.kind==='poly'){arr.push(arr[0]);
         try{const v2=it.pts.map(q=>new THREE.Vector2(q[0]-E0,q[1]-N0));const tri=THREE.ShapeUtils.triangulateShape(v2,[]);const pos=[];tri.forEach(t=>t.forEach(k=>{const q=v2[k];pos.push(q.x,groundAt(q.x,q.y)+2.5-ZREF,-q.y);}));
-          const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const fm=new THREE.Mesh(g2,new THREE.MeshBasicMaterial({color:colH,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));fm.userData={kind:'wcs',name:it.name||'Mapped area',info};fm.renderOrder=8;fpG.add(fm);}catch(e){}}
-      fpG.add(lineThrough(arr,colH,true));if(it.kind){const q=it.pts[Math.floor(it.pts.length/2)];if(inModel(q[0]-E0,q[1]-N0))mkLabel(it.name||'',[q[0]-E0,q[1]-N0,groundAt(q[0]-E0,q[1]-N0)+25],'b','fpts');}}
-    else if(inModel(x,y)){const gz=groundAt(x,y);const m=marker(x,y,gz+4,colH,6);m.userData={kind:'wcs',name:(it.ftype?FTN(it.ftype)+': ':'Field point: ')+(it.name||''),info};fpG.add(m);
+          const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const fm=new THREE.Mesh(g2,new THREE.MeshBasicMaterial({color:colH,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));fm.userData={kind:'wcs',name:it.name||'Mapped area',info,fid:it.id};fm.renderOrder=8;fpG.add(fm);}catch(e){}}
+      fpG.add(lineThrough(arr,colH,true));if(it.kind){arr.forEach(q=>{if(inModel(q[0],q[1])){const vm=marker(q[0],q[1],groundAt(q[0],q[1])+2,colH,3.2);vm.userData={kind:'wcs',name:it.name||FTN(it.ftype),info,fid:it.id};fpG.add(vm);}});const q=it.pts[Math.floor(it.pts.length/2)];if(inModel(q[0]-E0,q[1]-N0))mkLabel(it.name||'',[q[0]-E0,q[1]-N0,groundAt(q[0]-E0,q[1]-N0)+25],'b','fpts');}}
+    else if(inModel(x,y)){const gz=groundAt(x,y);const m=marker(x,y,gz+4,colH,6);m.userData={kind:'wcs',name:(it.ftype?FTN(it.ftype)+': ':'Field point: ')+(it.name||''),info,fid:it.id};fpG.add(m);
       if(it.dip!=null){const d=it.dip*Math.PI/180,a=it.dd*Math.PI/180;const disc=new THREE.Mesh(new THREE.CircleGeometry(14,32),new THREE.MeshLambertMaterial({color:colH,side:THREE.DoubleSide,transparent:true,opacity:.85}));
         disc.position.copy(W(x,y,gz+16));disc.lookAt(disc.position.clone().add(new THREE.Vector3(Math.sin(d)*Math.sin(a),Math.cos(d),-Math.sin(d)*Math.cos(a))));disc.userData=m.userData;fpG.add(disc);}
       mkLabel((it.name||'point')+(it.dip!=null?` ${it.dip}/${String(it.dd).padStart(3,'0')}`:''),[x,y,gz+34],'b','fpts');}
     const li=document.createElement('div');li.className='fp';const t=document.createElement('div');const nm=document.createElement('b');nm.textContent=it.name||(it.pts?'track':'point');if(it.ftype){nm.style.borderLeft=`4px solid ${FTC(it.ftype)}`;nm.style.paddingLeft='5px';}t.appendChild(nm);
     const sm=document.createElement('div');sm.className='k';const u=inModel(x,y)?unitAtSurface(x,y).name:'outside model';sm.textContent=(it.ftype?FTN(it.ftype)+' · ':'')+(it.kind==='poly'?`area ${f0(it.area||0)} m² · `:it.pts?`${it.pts.length} pts${it.len?' · '+f1(it.len)+' m':''} · `:`EL ${it.el!=null?f1(it.el):'–'} · `)+(it.dip!=null?`${it.stype||'plane'} ${it.dip}°/${String(it.dd).padStart(3,'0')}° · `:'')+u+(it.src?` · ${it.src}`:'')+(it.t?` · ${new Date(it.t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}`:'');t.appendChild(sm);
     if(it.note){const nt=document.createElement('div');nt.textContent=it.note;nt.className='note';t.appendChild(nt);}
-    const bs=document.createElement('div');bs.className='views';const go2=document.createElement('button');go2.textContent='Show';go2.onclick=()=>flyTo([x,y,groundAt(x,y)+80]);const del=document.createElement('button');del.textContent='Delete';del.onclick=()=>fpDel(it.id);bs.append(go2,del);
-    li.append(t,bs);list.appendChild(li);});
-  $('#fpcount').textContent=FP.items.length?`${FP.items.length} saved`:'none saved yet';}
+    const bs=document.createElement('div');bs.className='views';const go2=document.createElement('button');go2.textContent='Show';go2.onclick=()=>flyTo([x,y,groundAt(x,y)+80]);bs.append(go2,delBtn(it.id));
+    li.append(t,bs);list.appendChild(li);if(it.ftype){const l2=li.cloneNode(true);const b2=l2.querySelector('.views');b2.innerHTML='';const g3=document.createElement('button');g3.textContent='Show';g3.onclick=go2.onclick;b2.append(g3,delBtn(it.id));$('#mflist').appendChild(l2);}});
+  $('#fpcount').textContent=FP.items.length?`${FP.items.length} saved`:'none saved yet';const nm2=FP.items.filter(i=>i.ftype).length;$('#mfcount').textContent=nm2?`${nm2} saved`:'none saved yet';}
+function delBtn(id,after){const b=document.createElement('button');b.textContent='Delete';b.onclick=()=>{if(b.dataset.arm){fpDel(id);if(after)after();}else{b.dataset.arm=1;b.textContent='Tap again to delete';b.style.color='#b91c1c';setTimeout(()=>{delete b.dataset.arm;b.textContent='Delete';b.style.color='';},6000);}};return b;}
+function showFeature(id){const it=FP.items.find(i=>i.id===id);if(!it)return;const x=it.e-E0,y=it.n-N0;const cardb=$('#cardb');
+  cardb.innerHTML=`<strong>${esc(it.name||FTN(it.ftype))}</strong><div class="k">${esc(it.ftype?FTN(it.ftype):'Field point')}${it.kind==='poly'?` · area ${f0(it.area||0)} m²`:''}${it.len?` · ${f1(it.len)} m`:''}${it.dip!=null?` · ${esc(it.stype||'plane')} ${it.dip}°/${String(it.dd).padStart(3,'0')}°`:''}${it.src?' · '+esc(it.src):''}</div><div class="k">E ${Math.round(it.e)} · N ${Math.round(it.n)}${it.pts?` · ${it.pts.length} vertices`:''}</div><p>${esc(it.note||'')}</p><div class="views" id="fcbtn"></div>`;
+  const go=document.createElement('button');go.textContent='Show';go.onclick=()=>flyTo([x,y,groundAt(x,y)+80]);const cl=()=>{$('#card').hidden=true;};$('#fcbtn').append(go,delBtn(id,cl));$('#card').hidden=false;}
 
 // ================= IMPORT GPS FILES & GO TO COORDINATES =================
 let imported=[];
@@ -1867,7 +1874,7 @@ $('#mf-start').onclick=mapStart;$('#mf-cancel').onclick=mapCancel;$('#mf-save').
 ['point','line','poly'].forEach(g=>$('#mf-g-'+g).onclick=()=>{MAP.geom=g;if(g==='point'&&MAP.v.length>1)MAP.v=MAP.v.slice(-1);mapDraw();mapUI();});$('#mf-type').addEventListener('change',mapDraw);
 $('#mf-type').innerHTML=FTYPES.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('');
 setMode('off');renderFP();mapUI();
-return {active:()=>mode!=='off',tap};
+return {active:()=>mode!=='off',tap,showFeature};
 })();
 
 window.__go=go;status.remove();loop();

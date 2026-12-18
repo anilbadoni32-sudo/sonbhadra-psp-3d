@@ -113,7 +113,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 <aside class="panel" aria-label="Model controls">
   <div>
     <h1>Sonbhadra PSP (THDC-01, 1200&nbsp;MW) · 3D geological model</h1>
-    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.5 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
+    <div class="sub">Off-stream closed-loop PSP, Kaimur escarpment, Robertsganj tehsil, Sonbhadra (UP) · UTM 44N · EL in m · v4.6 web app · 18 Dec 2026 · PFR layout and alternatives Alt-1 to Alt-3 (THDC-01 KML), faults from the AEMPL fault map (8 Dec 2026), geology from the GSI (NGDR) map · terrain Copernicus GLO-30</div>
   </div>
   <div class="verdict" id="verdict"><b>Status: pre-feasibility, geology from the 1:50,000 GSI map only.</b> The <b>Kaimur Group</b> (sandstone) forms the plateau and scarp and the <b>Semri Group</b> the scarp foot, so the upper reservoir, intake and headraces are in Kaimur, while the shaft foot, pressure tunnels, <b>pit powerhouse</b>, tailrace and lower reservoir are in Semri. <b>Fault F4</b> crosses the west dam and lies within ~45–90&nbsp;m of both PFR headraces at the intake. N–S faults <b>F7</b> and <b>F6</b> lie ~190&nbsp;m and ~380&nbsp;m east of the pit. The E–W line <b>F5?</b> (fault or drainage) crosses the lower-reservoir dams. Use <b>Layout options</b> to switch Alt-1 to Alt-3 on and compare them. Reservoir levels are from the PFR; the other levels are assumed. No boreholes or geophysics yet.</div>
 
@@ -1902,7 +1902,6 @@ $('#mf-type').innerHTML=FTYPES.map(f=>`<option value="${f[0]}">${f[1]}</option>`
 const RES_LS='sonbhadra_psp_resopts_v1';const RES_PFR=[{id:'pfr-u',name:'PFR upper reservoir',role:'upper',frl:590,mddl:560,live:10.15},{id:'pfr-l',name:'PFR lower reservoir',role:'lower',frl:215,mddl:195,live:10.44}];
 const resDrawG=grp('resdraw');const resOG=grp('resopts');
 const RS={geom:'ring',v:[],seed:null,seedMode:false,cur:null,opts:[]};
-const RA=T.dx*T.dy;
 function resLoad(){try{RS.opts=JSON.parse(localStorage.getItem(RES_LS)||'[]');}catch(e){RS.opts=[];}}
 function resStore(){try{localStorage.setItem(RES_LS,JSON.stringify(RS.opts.map(o=>({id:o.id,inp:o.inp,show:o.show}))));}catch(e){toast('Could not save on this device');}}
 function rnum(id,def){const v=parseFloat($('#'+id).value);return isFinite(v)?v:def;}
@@ -1912,28 +1911,38 @@ function resInputs(){return {name:($('#rs-name').value.trim()||(RS.geom==='ring'
 function pip(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))c=!c;}return c;}
 function nodeOf(x,y){return [Math.round((x-T.x0)/T.dx),Math.round((y-T.y0)/T.dy)];}
 // Elevation–capacity engine. Returns cells with level (spill-path level) and bed, plus metadata.
+const SS=2.5,SA=SS*SS;
+function segX(ax,ay,bx,by,cx,cy,dx,dy){const o=(px,py,qx,qy,rx,ry)=>Math.sign((qx-px)*(ry-py)-(qy-py)*(rx-px));const o1=o(ax,ay,bx,by,cx,cy),o2=o(ax,ay,bx,by,dx,dy),o3=o(cx,cy,dx,dy,ax,ay),o4=o(cx,cy,dx,dy,bx,by);return o1!==o2&&o3!==o4;}
+function dSeg(px,py,ax,ay,bx,by){const vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy||1;const t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/L2));return Math.hypot(px-ax-t*vx,py-ay-t*vy);}
+// Samples on a 2.5 m grid; each has a bed level zb and a fill level lv (the water level at which it is flooded).
 function resCells(inp){const P=inp.v.map(q=>[q[0]-E0,q[1]-N0]);const N=nx*ny;
   if(inp.geom==='ring'){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);});
-    const i0=Math.max(0,Math.floor((x0-T.x0)/T.dx)),i1=Math.min(nx-1,Math.ceil((x1-T.x0)/T.dx)),j0=Math.max(0,Math.floor((y0-T.y0)/T.dy)),j1=Math.min(ny-1,Math.ceil((y1-T.y0)/T.dy));
-    const idx=[],lv=[],zb=[];let cut=0,fill=0;const b=inp.bedv;
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=T.x0+i*T.dx,y=T.y0+j*T.dy;if(!pip(x,y,P))continue;const z=tz[j*nx+i];let zz=z;
-      if(inp.bed==='el'&&isFinite(b)){zz=b;if(z>b)cut+=(z-b)*RA;else fill+=(b-z)*RA;}else if(inp.bed==='depth'&&isFinite(b)&&b>0){zz=z-b;cut+=b*RA;}
-      idx.push(j*nx+i);zb.push(zz);lv.push(zz);}
-    return {idx,lv:Float64Array.from(lv),zb:Float64Array.from(zb),cut,fill,leak:Infinity,leakAt:null,P,closed:true};}
-  // dam axis across a valley: barrier + priority flood from the reservoir point
+    const zb=[],xs=[],ys=[];let cut=0,fill=0;const b=inp.bedv;
+    for(let y=y0+SS/2;y<y1;y+=SS)for(let x=x0+SS/2;x<x1;x+=SS){if(!inModel(x,y)||!pip(x,y,P))continue;const z=groundAt(x,y);let zz=z;
+      if(inp.bed==='el'&&isFinite(b)){zz=b;if(z>b)cut+=(z-b)*SA;else fill+=(b-z)*SA;}else if(inp.bed==='depth'&&isFinite(b)&&b>0){zz=z-b;cut+=b*SA;}
+      zb.push(zz);xs.push(x);ys.push(y);}
+    const Z=Float64Array.from(zb);return {lv:Z,zb:Z,xs:Float32Array.from(xs),ys:Float32Array.from(ys),cut,fill,leak:Infinity,leakAt:null,P,closed:true};}
   const bar=new Uint8Array(N);for(let k=0;k<P.length-1;k++){const [ax,ay]=P[k],[bx,by]=P[k+1];const L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(L/(T.dx/4)));
     for(let s=0;s<=n;s++){const x=ax+(bx-ax)*s/n,y=ay+(by-ay)*s/n;const fi=(x-T.x0)/T.dx,fj=(y-T.y0)/T.dy;for(const i of [Math.floor(fi),Math.ceil(fi)])for(const j of [Math.floor(fj),Math.ceil(fj)])if(i>=0&&j>=0&&i<nx&&j<ny)bar[j*nx+i]=1;}}
   const S=inp.seed?[inp.seed[0]-E0,inp.seed[1]-N0]:null;if(!S)return {err:'Mark a point inside the reservoir (upstream of the dam axis).'};
   const [si,sj]=nodeOf(S[0],S[1]);if(si<0||sj<0||si>=nx||sj>=ny)return {err:'The reservoir point is outside the model.'};const s0=sj*nx+si;if(bar[s0])return {err:'The reservoir point lies on the dam axis; mark it further upstream.'};
   const L=new Float64Array(N).fill(Infinity),pass=new Int32Array(N).fill(-1);const H=[];const push=(l,c)=>{H.push([l,c]);let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p;}};
   const pop=()=>{const t=H[0],e=H.pop();if(H.length){H[0]=e;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m;}}return t;};
-  L[s0]=tz[s0];pass[s0]=s0;push(L[s0],s0);const order=[];
-  while(H.length){const [l,c]=pop();if(l>L[c])continue;order.push(c);const i=c%nx,j=(c-i)/nx;
+  L[s0]=tz[s0];pass[s0]=s0;push(L[s0],s0);
+  while(H.length){const [l,c]=pop();if(l>L[c])continue;const i=c%nx,j=(c-i)/nx;
     for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b2=j+dj;if(a<0||b2<0||a>=nx||b2>=ny)continue;const n=b2*nx+a;if(bar[n])continue;const nl=Math.max(l,tz[n]);if(nl<L[n]){L[n]=nl;pass[n]=tz[n]>l?n:pass[c];push(nl,n);}}}
-  let leak=Infinity,leakAt=null;for(let i=0;i<nx;i++)for(const j of [0,ny-1]){const c=j*nx+i;if(L[c]<leak){leak=L[c];leakAt=pass[c];}}for(let j=0;j<ny;j++)for(const i of [0,nx-1]){const c=j*nx+i;if(L[c]<leak){leak=L[c];leakAt=pass[c];}}
-  const idx=order,lv=Float64Array.from(order.map(c=>L[c])),zb=Float64Array.from(order.map(c=>tz[c]));
-  return {idx,lv,zb,cut:0,fill:0,leak,leakAt,P,closed:false};}
-function volAt(C,h){let v=0,a=0;for(let k=0;k<C.lv.length;k++){if(C.lv[k]<=h){v+=(h-C.zb[k]);a++;}}return [v*RA,a*RA];}
+  let leak=Infinity,leakAt=null;const edge=c=>{if(L[c]<leak){leak=L[c];leakAt=pass[c];}};for(let i=0;i<nx;i++){edge(i);edge((ny-1)*nx+i);}for(let j=0;j<ny;j++){edge(j*nx);edge(j*nx+nx-1);}
+  const lim=Math.min(leak,L[s0]+400);let i0=nx,i1=-1,j0=ny,j1=-1;for(let c=0;c<N;c++)if(L[c]<lim){const i=c%nx,j=(c-i)/nx;i0=Math.min(i0,i);i1=Math.max(i1,i);j0=Math.min(j0,j);j1=Math.max(j1,j);}
+  const zb=[],lv=[],xs=[],ys=[];const segs=[];for(let k=0;k<P.length-1;k++)segs.push([...P[k],...P[k+1]]);
+  for(let y=T.y0+Math.max(0,j0-1)*T.dy+SS/2;y<T.y0+Math.min(ny-1,j1+1)*T.dy;y+=SS)for(let x=T.x0+Math.max(0,i0-1)*T.dx+SS/2;x<T.x0+Math.min(nx-1,i1+1)*T.dx;x+=SS){
+    const i=Math.floor((x-T.x0)/T.dx),j=Math.floor((y-T.y0)/T.dy);if(i<0||j<0||i>=nx-1||j>=ny-1)continue;
+    const near=segs.some(s=>dSeg(x,y,...s)<T.dx*1.6);let m=Infinity;
+    for(const [a,b2] of [[i,j],[i+1,j],[i,j+1],[i+1,j+1]]){const c=b2*nx+a,l=L[c];if(!(l<lim)||l>=m)continue;
+      if(near){const nxp=T.x0+a*T.dx,nyp=T.y0+b2*T.dy;if(segs.some(s=>segX(x,y,nxp,nyp,...s)))continue;}m=l;}
+    if(m===Infinity)continue;if(near&&segs.some(s=>dSeg(x,y,...s)<0.5))continue;const z=groundAt(x,y);zb.push(z);lv.push(Math.max(z,m));xs.push(x);ys.push(y);}
+  return {lv:Float64Array.from(lv),zb:Float64Array.from(zb),xs:Float32Array.from(xs),ys:Float32Array.from(ys),cut:0,fill:0,leak,leakAt,P,closed:false};}
+function prepC(C){const n=C.lv.length,o=new Uint32Array(n);for(let k=0;k<n;k++)o[k]=k;o.sort((a,b)=>C.lv[a]-C.lv[b]);const L=new Float64Array(n),Zs=new Float64Array(n+1);for(let k=0;k<n;k++){L[k]=C.lv[o[k]];Zs[k+1]=Zs[k]+C.zb[o[k]];}C.sl=L;C.sz=Zs;return C;}
+function volAt(C,h){if(!C.sl)prepC(C);const L=C.sl;let lo=0,hi=L.length;while(lo<hi){const m=(lo+hi)>>1;if(L[m]<=h)lo=m+1;else hi=m;}return [(lo*h-C.sz[lo])*SA,lo*SA];}
 function levelFor(C,V,lo,hi){if(V<=0)return lo;for(let it=0;it<60;it++){const m=(lo+hi)/2;if(volAt(C,m)[0]<V)lo=m;else hi=m;}return (lo+hi)/2;}
 function damAlong(inp,C,crest){const P=C.P.slice();if(C.closed)P.push(P[0]);const step=5;let len=0,maxH=0,maxAt=null,vol=0,ends=[];const prof=[];let ch=0;
   for(let k=0;k<P.length-1;k++){const [ax,ay]=P[k],[bx,by]=P[k+1];const Ls=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(Ls/step));
@@ -1945,7 +1954,7 @@ function damAlong(inp,C,crest){const P=C.P.slice();if(C.closed)P.push(P[0]);cons
 function resEval(inp){const t0=performance.now();if(inp.v.length<(inp.geom==='ring'?3:2))return {err:inp.geom==='ring'?'Draw at least 3 points for the boundary.':'Draw the dam axis with at least 2 points.'};
   if(inp.bed!=='nat'&&!(isFinite(inp.bedv)))return {err:inp.bed==='el'?'Enter the bed (floor) elevation.':'Enter the excavation depth.'};
   if(!(inp.live>0))return {err:'Enter the live storage required.'};
-  const C=resCells(inp);if(C.err)return C;if(!C.idx.length)return {err:'No model cells inside the boundary.'};
+  const C=resCells(inp);if(C.err)return C;if(!C.lv.length)return {err:'No model cells inside the boundary.'};
   let zmin=Infinity;for(let k=0;k<C.zb.length;k++)if(C.closed||C.lv[k]<C.leak)zmin=Math.min(zmin,C.zb[k]);if(!isFinite(zmin))zmin=C.zb[0];const need=(inp.dead||0)+inp.live;
   const hiCap=C.closed?zmin+400:Math.min(C.leak-0.01,zmin+400);const vCap=volAt(C,hiCap)[0];
   const R={inp,C,zmin,leak:C.leak,leakAt:C.leakAt,warn:[]};
@@ -1962,31 +1971,45 @@ function resEval(inp){const t0=performance.now();if(inp.v.length<(inp.geom==='ri
   if(C.closed&&R.dam.len<1)R.warn.push('No dam is needed: the ground along the boundary is above the crest everywhere (the reservoir is fully in excavation).');
   R.eac=[];const top=Math.ceil(R.crest/5)*5;for(let h=Math.floor(zmin/5)*5+5;h<=top;h+=5){const [v,a]=volAt(C,h);R.eac.push([h,a/1e4,v/1e6]);}
   R.ms=Math.round(performance.now()-t0);return R;}
-// ---- 3D drawing of an option
-function resMesh(R,col){const g=new THREE.Group();if(!R||R.err||R.short)return g;const C=R.C,h=R.frl,hx=T.dx/2,hy=T.dy/2,pos=[];
-  for(let k=0;k<C.idx.length;k++){if(C.lv[k]>h)continue;const c=C.idx[k],i=c%nx,j=(c-i)/nx,x=T.x0+i*T.dx,y=T.y0+j*T.dy;const q=[[x-hx,y-hy],[x+hx,y-hy],[x+hx,y+hy],[x-hx,y+hy]].map(([a,b])=>[a,h-ZREF,-b]);
-    pos.push(...q[0],...q[1],...q[2],...q[0],...q[2],...q[3]);}
-  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  const excav=R.inp.geom==='ring'&&R.inp.bed!=='nat';const wm=new THREE.Mesh(wg,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,depthTest:!excav}));wm.renderOrder=9;
-  wm.userData={kind:'wcs',name:R.inp.name,info:`FRL ${f1(R.frl)} · MDDL ${f1(R.mddl)} · crest ${f1(R.crest)}<br>Live ${f2(R.inp.live)} MCM · max dam height ${f1(R.hgt)} m above ground`};g.add(wm);
-  // dam: vertical ribbon from ground to crest along the boundary where ground is below the crest
-  const P=C.P.slice();if(C.closed)P.push(P[0]);const dp=[];for(let k=0;k<P.length-1;k++){const [ax,ay]=P[k],[bx,by]=P[k+1];const Ls=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(Ls/8));
-    for(let s=0;s<n;s++){const x1=ax+(bx-ax)*s/n,y1=ay+(by-ay)*s/n,x2=ax+(bx-ax)*(s+1)/n,y2=ay+(by-ay)*(s+1)/n;const g1=groundAt(x1,y1),g2=groundAt(x2,y2);if(g1>=R.crest&&g2>=R.crest)continue;
-      const b1=Math.min(g1,R.crest),b2=Math.min(g2,R.crest);const A=[x1,b1-ZREF,-y1],B=[x2,b2-ZREF,-y2],Ct=[x2,R.crest-ZREF,-y2],Dt=[x1,R.crest-ZREF,-y1];dp.push(...A,...B,...Ct,...A,...Ct,...Dt);}}
-  if(dp.length){const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));dg.computeVertexNormals();const dm=new THREE.Mesh(dg,new THREE.MeshLambertMaterial({color:0x8b8f94,side:THREE.DoubleSide}));
-    dm.userData={kind:'wcs',name:R.inp.name+' – dam',info:`Crest EL ${f1(R.crest)} · length ${f0(R.dam.len)} m · max ${f1(R.hgt)} m above ground (${f1(R.hgtF)} m above foundation, assumed)`};g.add(dm);}
+// ---- 3D drawing of an option: water clipped exactly to the boundary / dam axis on a 2.5 m mask; the terrain shapes the shoreline
+function resMesh(R,col){const g=new THREE.Group();if(!R||R.err||R.short)return g;const C=R.C,h=R.frl;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0;for(let k=0;k<C.lv.length;k++)if(C.lv[k]<=h){n++;const x=C.xs[k],y=C.ys[k];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(n){x0-=SS/2;x1+=SS/2;y0-=SS/2;y1+=SS/2;const w=Math.round((x1-x0)/SS),hh=Math.round((y1-y0)/SS);const cv=document.createElement('canvas');cv.width=w;cv.height=hh;const cx=cv.getContext('2d');const im=cx.createImageData(w,hh);
+    const cc=new THREE.Color(col);const R8=Math.round(cc.r*255),G8=Math.round(cc.g*255),B8=Math.round(cc.b*255);
+    for(let k=0;k<C.lv.length;k++){if(C.lv[k]>h)continue;const c=Math.floor((C.xs[k]-x0)/SS),r=Math.floor((y1-C.ys[k])/SS);if(c<0||r<0||c>=w||r>=hh)continue;const o=4*(r*w+c);im.data[o]=R8;im.data[o+1]=G8;im.data[o+2]=B8;im.data[o+3]=255;}
+    cx.putImageData(im,0,0);const tx=new THREE.CanvasTexture(cv);tx.magFilter=THREE.NearestFilter;tx.minFilter=THREE.LinearFilter;tx.generateMipmaps=false;
+    const pg=new THREE.PlaneGeometry(x1-x0,y1-y0);const wm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.6,alphaTest:.2,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,clippingPlanes:clipList}));
+    wm.rotation.x=-Math.PI/2;wm.position.set((x0+x1)/2,h-ZREF,-(y0+y1)/2);wm.renderOrder=9;
+    wm.userData={kind:'wcs',name:R.inp.name,info:`FRL ${f1(R.frl)} · MDDL ${f1(R.mddl)} · crest ${f1(R.crest)}<br>Live ${f2(R.inp.live)} MCM · max dam height ${f1(R.hgt)} m above ground`};g.add(wm);}
+  // dam: wall from ground to crest plus a crest strip, where the ground is below the crest
+  const P=C.P.slice();if(C.closed)P.push(P[0]);const dp=[],cp=[];const hw=Math.max(2,(R.inp.cw||8)/2);
+  for(let k=0;k<P.length-1;k++){const [ax,ay]=P[k],[bx,by]=P[k+1];const Ls=Math.hypot(bx-ax,by-ay)||1,n2=Math.max(1,Math.ceil(Ls/5));const ux=-(by-ay)/Ls*hw,uy=(bx-ax)/Ls*hw;
+    for(let s=0;s<n2;s++){const x1=ax+(bx-ax)*s/n2,y1=ay+(by-ay)*s/n2,x2=ax+(bx-ax)*(s+1)/n2,y2=ay+(by-ay)*(s+1)/n2;const g1=groundAt(x1,y1),g2=groundAt(x2,y2);if(g1>=R.crest&&g2>=R.crest)continue;
+      const b1=Math.min(g1,R.crest),b2=Math.min(g2,R.crest),zc=R.crest-ZREF;dp.push(x1,b1-ZREF,-y1,x2,b2-ZREF,-y2,x2,zc,-y2,x1,b1-ZREF,-y1,x2,zc,-y2,x1,zc,-y1);
+      const A=[x1+ux,zc,-(y1+uy)],B=[x2+ux,zc,-(y2+uy)],Cc=[x2-ux,zc,-(y2-uy)],Dd=[x1-ux,zc,-(y1-uy)];cp.push(...A,...B,...Cc,...A,...Cc,...Dd);}}
+  const info={kind:'wcs',name:R.inp.name+' – dam',info:`Crest EL ${f1(R.crest)} · length ${f0(R.dam.len)} m · max ${f1(R.hgt)} m above ground (${f1(R.hgtF)} m above foundation, assumed)`};
+  if(dp.length){const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));dg.computeVertexNormals();const dm=new THREE.Mesh(dg,new THREE.MeshLambertMaterial({color:0x8b8f94,side:THREE.DoubleSide,clippingPlanes:clipList}));dm.userData=info;g.add(dm);
+    const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(cp,3));const cm=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({color:0x5b6066,side:THREE.DoubleSide,clippingPlanes:clipList}));cm.userData=info;g.add(cm);}
   g.add(lineThrough(C.P.concat(C.closed?[C.P[0]]:[]).map(([x,y])=>[x,y,0]),col,true));
-  if(R.dam.maxAt){const [x,y,gz]=R.dam.maxAt;mkLabel(`${R.inp.name}: crest ${f0(R.crest)}, H ${f0(R.hgt)} m`,[x,y,R.crest+30],'b','resopts');}
+  if(R.dam.maxAt){const [x,y]=R.dam.maxAt;mkLabel(`${R.inp.name}: crest ${f0(R.crest)}, H ${f0(R.hgt)} m`,[x,y,R.crest+30],'b','resopts');}
   return g;}
+// excavated ring basins are cut into the displayed terrain (display only; measurements use the natural DEM)
+const TERR_Y0=Float32Array.from({length:nx*ny},(_,k)=>tz[k]-ZREF);let terrCut=false;
+function terrainExcav(list){const pa=terrain.geometry.attributes.position;const a=pa.array;let any=false;
+  for(let k=0;k<nx*ny;k++)a[3*k+1]=TERR_Y0[k];
+  list.forEach(R=>{if(!R||R.err||R.short||R.inp.geom!=='ring'||R.inp.bed==='nat')return;const P=R.C.P,b=R.inp.bedv;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);});
+    for(let j=Math.max(0,Math.floor((y0-T.y0)/T.dy));j<=Math.min(ny-1,Math.ceil((y1-T.y0)/T.dy));j++)for(let i=Math.max(0,Math.floor((x0-T.x0)/T.dx));i<=Math.min(nx-1,Math.ceil((x1-T.x0)/T.dx));i++){const x=T.x0+i*T.dx,y=T.y0+j*T.dy;if(!pip(x,y,P))continue;const k=j*nx+i;
+      a[3*k+1]=(R.inp.bed==='el'?b:tz[k]-b)-ZREF;any=true;}});
+  if(any||terrCut){pa.needsUpdate=true;terrain.geometry.computeVertexNormals();}terrCut=any;}
 const RCOL=['#0891b2','#7c3aed','#ea580c','#059669','#be123c','#4f46e5','#ca8a04'];
 function resRedrawOpts(){while(resOG.children.length)resOG.remove(resOG.children[0]);labs.filter(l=>l.g==='resopts').forEach(l=>l.e.remove());for(let i=labs.length-1;i>=0;i--)if(labs[i].g==='resopts')labs.splice(i,1);
-  RS.opts.forEach((o,k)=>{o.col=RCOL[k%RCOL.length];if(o.show!==false&&o.R)resOG.add(resMesh(o.R,new THREE.Color(o.col).getHex()));});}
+  RS.opts.forEach((o,k)=>{o.col=RCOL[k%RCOL.length];if(o.show!==false&&o.R)resOG.add(resMesh(o.R,new THREE.Color(o.col).getHex()));});terrainExcav(RS.opts.filter(o=>o.show!==false).map(o=>o.R).concat(RS.cur?[RS.cur]:[]));}
 // ---- drawing
 function resDraw(){while(resDrawG.children.length)resDrawG.remove(resDrawG.children[0]);const v=RS.v;
   v.forEach((p,i)=>resDrawG.add(marker(p.x,p.y,groundAt(p.x,p.y)+3,i===0?0x16a34a:0x0891b2,4.5)));
   if(v.length>1){const arr=v.map(p=>[p.x,p.y,0]);if(RS.geom==='ring'&&v.length>2)arr.push(arr[0]);resDrawG.add(lineThrough(arr,0x0891b2,true));}
   if(RS.seed)resDrawG.add(marker(RS.seed.x,RS.seed.y,groundAt(RS.seed.x,RS.seed.y)+4,0x2563eb,7));
-  if(RS.cur&&!RS.cur.err&&!RS.cur.short)resDrawG.add(resMesh(RS.cur,0x0ea5e9));
+  if(RS.cur&&!RS.cur.err&&!RS.cur.short)resDrawG.add(resMesh(RS.cur,0x0ea5e9));try{terrainExcav(RS.opts.filter(o=>o.show!==false).map(o=>o.R).concat(RS.cur?[RS.cur]:[]));}catch(e){}
   let t;if(mode!=='res')t='';else if(RS.seedMode)t='Tap a point inside the reservoir basin (upstream of the dam axis).';
   else{let L=0;for(let i=0;i<v.length-1;i++)L+=Math.hypot(v[i+1].x-v[i].x,v[i+1].y-v[i].y);t=v.length?`${v.length} points · ${f0(L)} m`:'';t+=(t?' · ':'')+(RS.geom==='ring'?'tap around the reservoir rim / dam line, then Evaluate':'tap along the dam axis from abutment to abutment, then “Mark reservoir point”');if(RS.geom==='axis')t+=RS.seed?' · reservoir point set':' · reservoir point not set';}
   $('#rs-info').textContent=t;}
